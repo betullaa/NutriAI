@@ -1,0 +1,126 @@
+# ==============================================================================
+# NutriAI - Kök .gitignore
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 1. Ortam Değişkenleri ve Gizli Dosyalar (Secrets & Environment Files)
+# ------------------------------------------------------------------------------
+# API anahtarları ve gizli ayarlar içeren tüm .env dosyaları yok sayılır.
+.env
+.env.*
+*.env
+backend/.env
+backend/.env.*
+
+# .env.example şablon dosyaları Git tarafından izlenmelidir (istisna kuralı):
+!**/.env.example
+!.env.example
+!backend/.env.example
+
+# ------------------------------------------------------------------------------
+# 2. Python Sanal Ortamları (Virtual Environments)
+# ------------------------------------------------------------------------------
+venv/
+venv*/
+.venv/
+.venv*/
+backend/venv/
+backend/.venv/
+env/
+env*/
+ENV/
+ENV*/
+
+# ------------------------------------------------------------------------------
+# 3. Python Önbellekleri ve Derleme Çıktıları
+# ------------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+dist/
+eggs/
+parts/
+var/
+sdist/
+develop-eggs/
+.installed.cfg
+
+# Test ve Kapsam (Coverage) Çıktıları
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+
+# ------------------------------------------------------------------------------
+# 4. Flutter ve Dart Çıktıları & Önbellekleri
+# ------------------------------------------------------------------------------
+.dart_tool/
+**/frontend/.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+frontend/.pub/
+frontend/.pub-cache/
+build/
+frontend/build/
+/coverage/
+
+# Flutter Android derleme çıktıları
+**/android/app/debug/
+**/android/app/profile/
+**/android/app/release/
+**/android/app/src/main/res/raw/
+**/android/.gradle/
+**/android/captures/
+**/android/local.properties
+
+# Flutter iOS derleme çıktıları
+**/ios/Flutter/.last_build_id
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/app.framework
+**/ios/Flutter/Flutter.framework
+**/ios/Flutter/Flutter.podspec
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/Flutter/ephemeral/
+**/ios/DerivedData/
+
+# Flutter Web & Masaüstü geçici dosyaları
+**/windows/flutter/ephemeral/
+**/linux/flutter/ephemeral/
+**/macos/Flutter/ephemeral/
+app.*.symbols
+app.*.map.json
+
+# ------------------------------------------------------------------------------
+# 5. IDE ve Kod Düzenleyici Dosyaları
+# ------------------------------------------------------------------------------
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/
+*.code-workspace
+.history/
+.atom/
+*.swp
+*.swo
+*~
+
+# ------------------------------------------------------------------------------
+# 6. İşletim Sistemi Geçici Dosyaları
+# ------------------------------------------------------------------------------
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
