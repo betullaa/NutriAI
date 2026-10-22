@@ -1,14 +1,58 @@
+from contextlib import asynccontextmanager
+import logging
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.routers import food, chat
+from app.services.food_classifier import FoodClassifierService, FoodClassifierError
+
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """
+    FastAPI uygulama yaşam döngüsü (lifespan).
+    Sunucu başlarken 25 sınıflı MobileNetV3 modelini belleğe bir kez yükler.
+    Sunucu kapanırken varsa GPU önbelleğini temizler.
+    """
+    logger.info("NutriAI başlatılıyor: 25 sınıflı FoodClassifierService yükleniyor...")
+    try:
+        classifier_service = FoodClassifierService()
+        app.state.food_classifier = classifier_service
+        logger.info(
+            "FoodClassifierService başarıyla app.state üzerine yüklendi (Cihaz: %s, Sınıflar: %d)",
+            classifier_service.device,
+            classifier_service.num_classes,
+        )
+    except Exception as exc:
+        logger.error(
+            "FoodClassifierService başlatılırken hata oluştu: %s. "
+            "Uygulama çalışmaya devam edecek ancak model servisi fallback modunda olacaktır.",
+            exc,
+            exc_info=True,
+        )
+        app.state.food_classifier = None
+
+    yield
+
+    logger.info("NutriAI kapatılıyor: Kaynaklar temizleniyor...")
+    classifier = getattr(app.state, "food_classifier", None)
+    if classifier is not None and hasattr(classifier, "cleanup"):
+        try:
+            classifier.cleanup()
+        except Exception as cleanup_exc:
+            logger.warning("Model kaynakları temizlenirken uyarı: %s", cleanup_exc)
+
 
 app = FastAPI(
     title=settings.app_name,
     description="Yemek tanıma ve beslenme asistanı API",
     version="0.1.0",
     debug=settings.debug,
+    lifespan=lifespan,
 )
 
 # CORS — Yalnızca Flutter web geliştirme sunucusu origin'lerine izin verir.

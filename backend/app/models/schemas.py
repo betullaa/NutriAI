@@ -3,37 +3,63 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
 
+class TopPrediction(BaseModel):
+    """Modelin en olası gördüğü sınıf tahmini ve ham güven skoru."""
+
+    rank: int = Field(description="Tahmin sırası (1, 2, 3...)")
+    class_name: str = Field(description="25 sınıftan biri olan sınıf kodu (örn. 'lahmacun')")
+    display_name: str = Field(description="Kullanıcı dostu Türkçe yemek adı (örn. 'Lahmacun')")
+    confidence: float = Field(
+        description="Ham Softmax tepe olasılığı (MSP, 0.0 - 1.0). Kalibre edilmiş kesin olasılık değildir."
+    )
+
+
 class FoodAnalysisResponse(BaseModel):
     """Yemek analiz sonucu yanıt modeli."""
 
     is_placeholder: bool = Field(
+        default=False,
         description="True ise sonuçlar gerçek AI analizi değil, iskelet yanıttır."
     )
-    food_name: str
-    confidence: float
+    food_name: str = Field(description="En olası sınıf kodu (örn. 'lahmacun')")
+    display_name: Optional[str] = Field(
+        default=None,
+        description="Kullanıcı dostu Türkçe yemek adı (örn. 'Lahmacun')"
+    )
+    confidence: float = Field(
+        description="Modelin en olası sınıfa atadığı ham Softmax olasılığı (MSP). Kalibre edilmiş kesin doğruluk olasılığı değildir."
+    )
+    energy_score: Optional[float] = Field(
+        default=None,
+        description="LogSumExp Enerji Skoru (T=1). OOD ve belirsizlik analizi içindir; henüz otomatik reddetme eşiği uygulanmamaktadır."
+    )
+    top3_predictions: list[TopPrediction] = Field(
+        default_factory=list,
+        description="En yüksek olasılıklı ilk 3 tahminin sıralı listesi."
+    )
     calories: Optional[float] = Field(
         default=None,
-        description="Tahmini kalori (kcal). None ise analiz henüz yapılmadı.",
+        description="Tahmini kalori (kcal). Görsel model doğrudan besin değeri hesaplamaz.",
     )
     protein: Optional[float] = Field(
         default=None,
-        description="Protein (g). None ise analiz henüz yapılmadı.",
+        description="Protein (g). Görsel model doğrudan besin değeri hesaplamaz.",
     )
     carbs: Optional[float] = Field(
         default=None,
-        description="Karbonhidrat (g). None ise analiz henüz yapılmadı.",
+        description="Karbonhidrat (g). Görsel model doğrudan besin değeri hesaplamaz.",
     )
     fat: Optional[float] = Field(
         default=None,
-        description="Yağ (g). None ise analiz henüz yapılmadı.",
+        description="Yağ (g). Görsel model doğrudan besin değeri hesaplamaz.",
     )
     fiber: Optional[float] = Field(
         default=None,
-        description="Lif (g). None ise analiz henüz yapılmadı.",
+        description="Lif (g). Görsel model doğrudan besin değeri hesaplamaz.",
     )
     message: str = Field(
         default="",
-        description="Kullanıcıya gösterilecek durum mesajı.",
+        description="Kullanıcıya gösterilecek durum veya güvenilirlik mesajı.",
     )
 
 

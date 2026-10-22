@@ -124,3 +124,26 @@ app.*.map.json
 ehthumbs.db
 Thumbs.db
 desktop.ini
+# NutriAI - Machine Learning
+# Büyük veri setleri, eğitim çıktıları ve model dosyaları
+ml/data/
+ml/models/
+ml/checkpoints/
+ml/outputs/
+ml/runs/
+ml/.cache/
+
+# Model ikili dosyalari ve agirliklar
+*.pt
+*.pth
+*.bin
+*.onnx
+*.weights
+*.h5
+*.tflite
+*.safetensors
+
+# Buyuk veri ve arsiv dosyalari
+*.parquet
+*.arrow
+*.tar.gz
