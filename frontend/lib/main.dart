@@ -50,8 +50,16 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
   Map<String, dynamic>? _analysisResult;
   String? _analysisError;
 
+  // Sohbet durumu: Kullanıcı ve asistan mesajları sekmeler arasında korunur.
+  final TextEditingController _chatController = TextEditingController();
+  final ScrollController _chatScrollController = ScrollController();
+  final List<Map<String, String>> _chatMessages = [];
+  bool _isSendingChat = false;
+  String? _chatError;
+
   // Yerel Chrome denemesi için: telefon/emülatör bağlantısı daha sonra ayarlanacak.
   static const String _apiUrl = 'http://127.0.0.1:8000/api/food/analyze';
+  static const String _chatApiUrl = 'http://127.0.0.1:8000/api/chat/send';
 
   MediaType? _imageContentType(String fileName) {
     final name = fileName.toLowerCase();
@@ -215,6 +223,310 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
   }
 
 
+  @override
+  void dispose() {
+    _chatController.dispose();
+    _chatScrollController.dispose();
+    super.dispose();
+  }
+
+  void _scrollChatToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_chatScrollController.hasClients) return;
+      _chatScrollController.animateTo(
+        _chatScrollController.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  Future<void> _sendChatMessage() async {
+    final message = _chatController.text.trim();
+    if (message.isEmpty || _isSendingChat || message.length > 1000) return;
+
+    // Geçmişi yeni mesajı eklemeden al; API yeni mesajı kendisi ekler.
+    final history = _chatMessages
+        .map((item) => {'role': item['role']!, 'content': item['content']!})
+        .toList();
+
+    setState(() {
+      _chatMessages.add({'role': 'user', 'content': message});
+      _isSendingChat = true;
+      _chatError = null;
+      _chatController.clear();
+    });
+    _scrollChatToBottom();
+
+    try {
+      final response = await http
+          .post(
+            Uri.parse(_chatApiUrl),
+            headers: {'Content-Type': 'application/json; charset=utf-8'},
+            body: jsonEncode({'message': message, 'history': history}),
+          )
+          .timeout(const Duration(seconds: 120));
+
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (response.statusCode != 200) {
+        throw Exception('Sunucu HTTP ${response.statusCode}');
+      }
+      if (decoded is! Map<String, dynamic> ||
+          decoded['reply'] is! String ||
+          (decoded['reply'] as String).trim().isEmpty) {
+        throw const FormatException('Sohbet sunucusundan geçerli yanıt gelmedi.');
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _chatMessages.add({
+          'role': 'assistant',
+          'content': (decoded['reply'] as String).trim(),
+        });
+      });
+      _scrollChatToBottom();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        // Başarısız istek sohbet geçmişine dahil edilmesin.
+        if (_chatMessages.isNotEmpty &&
+            _chatMessages.last['role'] == 'user' &&
+            _chatMessages.last['content'] == message) {
+          _chatMessages.removeLast();
+        }
+        _chatController.text = message;
+        _chatError = 'Mesaj gönderilemedi. FastAPI ve Ollama açık mı? '
+            'Bağlantını kontrol edip yeniden dene.';
+      });
+    } finally {
+      if (mounted) setState(() => _isSendingChat = false);
+    }
+  }
+
+  Widget _buildChatBubble(Map<String, String> item) {
+    final isUser = item['role'] == 'user';
+    return Align(
+      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          decoration: BoxDecoration(
+            color: isUser ? _purple : Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: isUser
+                ? null
+                : Border.all(color: const Color(0xFFEAE4F4)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                isUser ? 'Sen' : 'NutriAI',
+                style: TextStyle(
+                  color: isUser ? const Color(0xFFE9D5FF) : _purple,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 5),
+              SelectableText(
+                item['content'] ?? '',
+                style: TextStyle(
+                  color: isUser ? Colors.white : _ink,
+                  fontSize: 14,
+                  height: 1.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildChatScreen() {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Row(
+                children: [
+                  const CircleAvatar(
+                    backgroundColor: Color(0xFFF3E8FF),
+                    child: Icon(Icons.smart_toy_rounded, color: _purple),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'NutriAI Asistan',
+                          style: TextStyle(
+                            color: _ink,
+                            fontSize: 21,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          'Yerel yapay zekâ · Ollama',
+                          style: TextStyle(color: _muted, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const Divider(height: 1),
+        Expanded(
+          child: _chatMessages.isEmpty && !_isSendingChat
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(28),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 380),
+                      child: const Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.chat_bubble_outline_rounded,
+                              size: 52, color: _purple),
+                          SizedBox(height: 16),
+                          Text(
+                            'Merhaba! 👋',
+                            style: TextStyle(
+                              color: _ink,
+                              fontSize: 23,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          SizedBox(height: 10),
+                          Text(
+                            'Beslenme ve yemeklerle ilgili merak ettiklerini sor. '
+                            'Yanıtlar yapay zekâ tarafından üretilir; '
+                            'tıbbi tavsiye yerine geçmez.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: _muted, height: 1.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                )
+              : ListView.builder(
+                  controller: _chatScrollController,
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+                  itemCount: _chatMessages.length + (_isSendingChat ? 1 : 0),
+                  itemBuilder: (context, index) {
+                    if (index == _chatMessages.length) {
+                      return Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 520),
+                          child: const Align(
+                            alignment: Alignment.centerLeft,
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(vertical: 12),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  ),
+                                  SizedBox(width: 12),
+                                  Text('NutriAI yanıt hazırlıyor...'),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+                    return Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 520),
+                        child: _buildChatBubble(_chatMessages[index]),
+                      ),
+                    );
+                  },
+                ),
+        ),
+        if (_chatError != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 6),
+            child: Text(
+              _chatError!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Color(0xFF9C2424), fontSize: 12),
+            ),
+          ),
+        Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            border: Border(top: BorderSide(color: Color(0xFFEAE4F4))),
+          ),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _chatController,
+                      onChanged: (_) => setState(() {}),
+                      minLines: 1,
+                      maxLines: 4,
+                      maxLength: 1000,
+                      textCapitalization: TextCapitalization.sentences,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => _sendChatMessage(),
+                      decoration: InputDecoration(
+                        hintText: 'Mesajını yaz...',
+                        counterText: '',
+                        filled: true,
+                        fillColor: _background,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.filled(
+                    tooltip: 'Mesaj gönder',
+                    style: IconButton.styleFrom(
+                      backgroundColor: _purple,
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: _isSendingChat || _chatController.text.trim().isEmpty
+                        ? null
+                        : _sendChatMessage,
+                    icon: const Icon(Icons.send_rounded),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   void _openTab(int index) {
     setState(() => _selectedIndex = index);
   }
@@ -228,7 +540,9 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
             ? _buildHome()
             : _selectedIndex == 1
                 ? _buildAnalyzeScreen()
-                : _buildComingSoon(context),
+                : _selectedIndex == 2
+                    ? _buildChatScreen()
+                    : _buildComingSoon(context),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
@@ -326,7 +640,7 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
                         ),
                         SizedBox(height: 6),
                         Text(
-                          'Yemek tanıma modelimiz hazır. Yerel API üzerinden fotoğraf analizi test ediliyor; sohbet bağlantısı sonraki aşamada.',
+                          'Yemek analizi ve yapay zekâ sohbeti yerel sunucumuz üzerinden test ediliyor.',
                           style: TextStyle(
                             color: _muted,
                             fontSize: 13,
@@ -699,7 +1013,7 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
     const descriptions = [
       '',
       'Fotoğraf seçme ve yerel FastAPI analiz ekranı hazır.',
-      'Yapay zekâ sohbet ekranı henüz Flutter uygulamasına bağlanmadı.',
+      'Yapay zekâ sohbet ekranı hazır.',
       'Profil ve tercihler ekranı sonraki aşamada hazırlanacak.',
     ];
     const icons = [
