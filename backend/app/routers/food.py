@@ -3,9 +3,18 @@ import logging
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 from starlette.concurrency import run_in_threadpool
 
-from app.models.schemas import FoodAnalysisResponse, TopPrediction
+from app.config import settings
+from app.models.schemas import FoodAnalysisResponse
 from app.services.food_classifier import FoodClassifierError
 from app.services.food_recognition import recognize_food
+from app.services.hybrid_food_analyzer import (
+    VALID_ANALYSIS_MODES,
+    HybridCalibrationConfig,
+    InvalidModelOutputError,
+    analyze_food_hybrid,
+    analyze_food_ollama_only,
+    validate_mobilenet_output,
+)
 from app.services.nutrition import get_nutrition_info
 from app.utils.image_processing import validate_and_process_image
 
@@ -25,18 +34,38 @@ CONTENT_TYPE_TO_PILLOW_FORMAT = {
 }
 
 
+def _config_error_response() -> FoodAnalysisResponse:
+    """Geçersiz çalışma modu veya kalibrasyon ayarında güvenli hata yanıtı döndürür."""
+    return FoodAnalysisResponse(
+        status="error",
+        source=None,
+        confidence_measured=False,
+        is_placeholder=True,
+        food_name="Tanımlanamadı",
+        display_name=None,
+        confidence=0.0,
+        energy_score=None,
+        top3_predictions=[],
+        message=(
+            "Yemek analizi yapılandırması geçersiz olduğu için işlem "
+            "gerçekleştirilemedi."
+        ),
+    )
+
+
 @router.post("/analyze", response_model=FoodAnalysisResponse)
 async def analyze_food(request: Request, image: UploadFile = File(...)):
     """
-    Yüklenen yemek fotoğrafını analiz eder ve sınıflandırır.
+    Yüklenen yemek fotoğrafını yapılandırılan çalışma moduna göre analiz eder.
 
     İşlem adımları:
     1. Bildirilen dosya türünü kontrol eder.
     2. Dosya boyutunu maksimum 10 MB ile sınırlar.
-    3. Görsel bütünlüğünü ve gerçek formatını doğrular.
-    4. MobileNetV3-Small modeliyle tahmin üretir.
-    5. Model mevcut değilse Ollama servisini kullanır.
-    6. Tahmini, durum bilgisini ve besin değeri eşlemesini döndürür.
+    3. Görsel bütünlüğünü ve gerçek formatını threadpool üzerinde doğrular.
+    4. Çalışma moduna göre analiz yapar:
+       - 'hybrid' (varsayılan): Sıralı Ollama + MobileNet karar uzlaştırma motoru.
+       - 'mobilenet_only': Yalnızca MobileNet (hazır değilse sessizce Ollama'ya geçmez).
+       - 'ollama_only': Yalnızca Ollama VLM (MobileNet çalıştırılmaz).
     """
     # 1. Bildirilen dosya türü ön kontrolü
     if image.content_type not in ALLOWED_CONTENT_TYPES:
@@ -70,139 +99,110 @@ async def analyze_food(request: Request, image: UploadFile = File(...)):
     if result.error:
         raise HTTPException(status_code=422, detail=result.error)
 
-    # 4. Lifespan sırasında yüklenen MobileNet servisini kullan
-    classifier = getattr(request.app.state, "food_classifier", None)
-
-    if classifier is not None:
-        try:
-            # Model çıkarımını event loop'u bloke etmeden çalıştır
-            prediction = await run_in_threadpool(
-                classifier.predict, result.processed_data
-            )
-
-        except FoodClassifierError as fc_err:
-            logger.warning("Görsel sınıflandırma hatası: %s", fc_err)
-            raise HTTPException(
-                status_code=422,
-                detail=(
-                    "Görsel verisi model tarafından işlenemedi. "
-                    "Lütfen geçerli bir yemek fotoğrafı yükleyin."
-                ),
-            )
-
-        except Exception:
-            logger.exception(
-                "MobileNetV3 model çıkarımı sırasında beklenmeyen hata oluştu."
-            )
-            raise HTTPException(
-                status_code=500,
-                detail=(
-                    "Yemek analizi sırasında beklenmeyen bir hata oluştu. "
-                    "Lütfen tekrar deneyin."
-                ),
-            )
-
-        food_name = prediction["predicted_class"]
-        display_name = prediction.get("display_name")
-        confidence = float(prediction["confidence"])
-        energy_score = prediction.get("energy_score")
-
-        top3_raw = prediction.get("top3_predictions", [])
-        top3_predictions = [
-            TopPrediction(
-                rank=item["rank"],
-                class_name=item["class_name"],
-                display_name=item["display_name"],
-                confidence=item["confidence"],
-            )
-            for item in top3_raw
-        ]
-
-        nutrition = get_nutrition_info(food_name)
-
-        message = (
-            "Yemek adı yerel 25 sınıflı MobileNetV3-Small modeli "
-            "tarafından tahmin edilmiştir. "
-            f"Softmax güven puanı (%{confidence * 100:.1f}) "
-            "ham model güvenini gösterir; "
-            "kalibre edilmiş kesin doğruluk olasılığı değildir. "
-            "Besin değerleri henüz analiz edilmemiştir."
-        )
-
-        return FoodAnalysisResponse(
-            status="predicted",
-            source="mobilenet",
-            confidence_measured=True,
-            is_placeholder=False,
-            food_name=food_name,
-            display_name=display_name,
-            confidence=confidence,
-            energy_score=energy_score,
-            top3_predictions=top3_predictions,
-            message=message,
-            **nutrition,
-        )
-
-    # 5. MobileNet servisi mevcut değilse Ollama servisini kullan
-    logger.warning(
-        "FoodClassifierService hazır değil; "
-        "alternatif tanıma servisi devreye giriyor."
-    )
+    # 4. Çalışma modu ve kalibrasyon kancası doğrulaması
+    mode = settings.food_analysis_mode
+    if mode not in VALID_ANALYSIS_MODES:
+        logger.error("Geçersiz food_analysis_mode değeri: %r", mode)
+        return _config_error_response()
 
     try:
-        recognition = await recognize_food(result.processed_data)
-        rec_status = recognition["status"]
+        calibration = HybridCalibrationConfig(
+            ood_energy_threshold=settings.hybrid_ood_energy_threshold
+        )
+    except ValueError as cfg_err:
+        logger.error("Geçersiz hybrid_ood_energy_threshold ayarı: %s", cfg_err)
+        return _config_error_response()
 
-        if rec_status == "predicted":
-            clean_food_name = recognition["food_name"].strip()
-            nutrition = get_nutrition_info(clean_food_name)
-            return FoodAnalysisResponse(
-                status="predicted",
-                source="ollama",
-                confidence_measured=False,
-                is_placeholder=False,
-                food_name=clean_food_name,
-                display_name=clean_food_name,
-                confidence=recognition["confidence"],
-                energy_score=None,
-                top3_predictions=[],
-                message=recognition["message"],
-                **nutrition,
-            )
+    classifier = getattr(request.app.state, "food_classifier", None)
 
-        if rec_status in ("not_food", "uncertain"):
-            return FoodAnalysisResponse(
-                status=rec_status,
-                source="ollama",
-                confidence_measured=False,
-                is_placeholder=True,
-                food_name=recognition["food_name"],
-                display_name=None,
-                confidence=recognition["confidence"],
-                energy_score=None,
-                top3_predictions=[],
-                message=recognition["message"],
-            )
+    # Mod A: Sıralı Hibrit Karar Motoru (varsayılan)
+    if mode == "hybrid":
+        return await analyze_food_hybrid(
+            result.processed_data,
+            classifier,
+            calibration=calibration,
+            recognize_fn=recognize_food,
+            nutrition_fn=get_nutrition_info,
+        )
 
+    # Mod B: Yalnızca Ollama (kontrollü karşılaştırma)
+    if mode == "ollama_only":
+        return await analyze_food_ollama_only(
+            result.processed_data,
+            recognize_fn=recognize_food,
+            nutrition_fn=get_nutrition_info,
+        )
+
+    # Mod C: Yalnızca MobileNet (kontrollü karşılaştırma / geri dönüş)
+    # Bağımsız model karşılaştırmalarının yanıltıcı olmaması için MobileNet
+    # mevcut değilse Ollama'ya sessizce geçilmez; açık hata sonucu dönülür.
+    if classifier is None:
+        logger.warning(
+            "mobilenet_only modunda FoodClassifierService mevcut değil; "
+            "Ollama'ya geçilmeden açık hata döndürülüyor."
+        )
         return FoodAnalysisResponse(
             status="error",
             source=None,
             confidence_measured=False,
             is_placeholder=True,
-            food_name=recognition["food_name"],
+            food_name="Tanımlanamadı",
             display_name=None,
-            confidence=recognition["confidence"],
+            confidence=0.0,
             energy_score=None,
             top3_predictions=[],
-            message=recognition["message"],
+            message=(
+                "MobileNet sınıflandırma servisi hazır olmadığı için "
+                "analiz gerçekleştirilemedi."
+            ),
         )
 
-    except Exception:
-        logger.exception("Yemek tanıma fallback çağrısı sırasında hata oluştu.")
+    try:
+        raw_prediction = await run_in_threadpool(
+            classifier.predict, result.processed_data
+        )
+        validated = validate_mobilenet_output(raw_prediction)
+    except FoodClassifierError as fc_err:
+        logger.warning("Görsel sınıflandırma hatası: %s", fc_err)
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "Görsel verisi model tarafından işlenemedi. "
+                "Lütfen geçerli bir yemek fotoğrafı yükleyin."
+            ),
+        )
+    except (InvalidModelOutputError, Exception):
+        logger.exception(
+            "MobileNetV3 model çıkarımı veya çıktı doğrulaması sırasında hata oluştu."
+        )
         raise HTTPException(
             status_code=500,
             detail=(
-                "Yemek analizi servisi şu anda kullanılamıyor. "
-                "Lütfen daha sonra tekrar deneyin."
+                "Yemek analizi sırasında beklenmeyen bir hata oluştu. "
+                "Lütfen tekrar deneyin."
             ),
         )
+
+    nutrition = get_nutrition_info(validated.predicted_class)
+    message = (
+        "Yemek adı yerel 25 sınıflı MobileNetV3-Small modeli "
+        "tarafından tahmin edilmiştir. "
+        f"Softmax güven puanı (%{validated.confidence * 100:.1f}) "
+        "ham model güvenini gösterir; "
+        "kalibre edilmiş kesin doğruluk olasılığı değildir. "
+        "Besin değerleri henüz analiz edilmemiştir."
+    )
+
+    return FoodAnalysisResponse(
+        status="predicted",
+        source="mobilenet",
+        confidence_measured=True,
+        is_placeholder=False,
+        food_name=validated.predicted_class,
+        display_name=validated.display_name,
+        confidence=validated.confidence,
+        energy_score=validated.energy_score,
+        top3_predictions=validated.top3_predictions,
+        message=message,
+        **nutrition,
+    )
