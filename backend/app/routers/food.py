@@ -63,7 +63,9 @@ async def analyze_food(request: Request, image: UploadFile = File(...)):
 
     # 3. Görsel bütünlüğünü ve gerçek formatını doğrula
     expected_format = CONTENT_TYPE_TO_PILLOW_FORMAT[image.content_type]
-    result = validate_and_process_image(image_data, expected_format)
+    result = await run_in_threadpool(
+        validate_and_process_image, image_data, expected_format
+    )
 
     if result.error:
         raise HTTPException(status_code=422, detail=result.error)
@@ -129,6 +131,8 @@ async def analyze_food(request: Request, image: UploadFile = File(...)):
 
         return FoodAnalysisResponse(
             status="predicted",
+            source="mobilenet",
+            confidence_measured=True,
             is_placeholder=False,
             food_name=food_name,
             display_name=display_name,
@@ -147,18 +151,50 @@ async def analyze_food(request: Request, image: UploadFile = File(...)):
 
     try:
         recognition = await recognize_food(result.processed_data)
-        nutrition = get_nutrition_info(recognition["food_name"])
+        rec_status = recognition["status"]
+
+        if rec_status == "predicted":
+            clean_food_name = recognition["food_name"].strip()
+            nutrition = get_nutrition_info(clean_food_name)
+            return FoodAnalysisResponse(
+                status="predicted",
+                source="ollama",
+                confidence_measured=False,
+                is_placeholder=False,
+                food_name=clean_food_name,
+                display_name=clean_food_name,
+                confidence=recognition["confidence"],
+                energy_score=None,
+                top3_predictions=[],
+                message=recognition["message"],
+                **nutrition,
+            )
+
+        if rec_status in ("not_food", "uncertain"):
+            return FoodAnalysisResponse(
+                status=rec_status,
+                source="ollama",
+                confidence_measured=False,
+                is_placeholder=True,
+                food_name=recognition["food_name"],
+                display_name=None,
+                confidence=recognition["confidence"],
+                energy_score=None,
+                top3_predictions=[],
+                message=recognition["message"],
+            )
 
         return FoodAnalysisResponse(
-            status=recognition["status"],
-            is_placeholder=recognition["is_placeholder"],
+            status="error",
+            source=None,
+            confidence_measured=False,
+            is_placeholder=True,
             food_name=recognition["food_name"],
             display_name=None,
             confidence=recognition["confidence"],
             energy_score=None,
             top3_predictions=[],
             message=recognition["message"],
-            **nutrition,
         )
 
     except Exception:

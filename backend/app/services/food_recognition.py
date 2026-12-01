@@ -61,7 +61,10 @@ MAX_FOOD_NAME_LENGTH = 100
 FallbackStatus = Literal["not_food", "uncertain", "error"]
 
 
-async def recognize_food(image_data: bytes) -> dict:
+async def recognize_food(
+    image_data: bytes,
+    client: httpx.AsyncClient | None = None,
+) -> dict:
     """
     İşlenmiş JPEG görselini yerel Ollama modeliyle değerlendirir.
 
@@ -89,9 +92,13 @@ async def recognize_food(image_data: bytes) -> dict:
             },
         }
 
-        async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT) as client:
+        if client is not None:
             response = await client.post(OLLAMA_URL, json=payload)
             response.raise_for_status()
+        else:
+            async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT) as default_client:
+                response = await default_client.post(OLLAMA_URL, json=payload)
+                response.raise_for_status()
 
         try:
             result = response.json()

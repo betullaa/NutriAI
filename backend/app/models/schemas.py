@@ -28,6 +28,25 @@ class FoodAnalysisResponse(BaseModel):
             "None: durum henüz belirtilmedi."
         ),
     )
+    source: Optional[Literal["mobilenet", "ollama", "hybrid"]] = Field(
+        default=None,
+        description=(
+            "Sonucu üreten model kaynağı: "
+            "'mobilenet' (25 sınıflı yerel MobileNetV3-Small), "
+            "'ollama' (yerel Ollama VLM), "
+            "'hybrid' (hibrit karar katmanı) veya "
+            "None (servis hatası ya da kaynak belirtilmedi)."
+        ),
+    )
+    confidence_measured: bool = Field(
+        default=False,
+        description=(
+            "True ise confidence alanı ham model puanının (örn. kalibre edilmemiş "
+            "Softmax tepe olasılığı) mevcut olduğunu belirtir; kalibre edilmiş "
+            "kesin doğruluk olasılığı veya güvenilirlik garantisi değildir. "
+            "False ise ölçülmüş bir güven puanı mevcut değildir."
+        ),
+    )
 
     is_placeholder: bool = Field(
         default=False,
