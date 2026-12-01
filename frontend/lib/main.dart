@@ -162,7 +162,7 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
   }
 
   String _percent(dynamic raw) {
-    if (raw is! num) return '—';
+    if (raw is! num || !raw.isFinite || raw < 0 || raw > 1) return '—';
     return '%${(raw * 100).toStringAsFixed(2).replaceAll('.', ',')}';
   }
 
@@ -230,6 +230,132 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
       }
     }
     return 'Bilinmeyen yemek';
+  }
+
+  /// top3_predictions listesindeki öğeleri doğrular; geçerli yemek adı
+  /// bulunmayanları eler ve en fazla üç öğe döndürür.
+  List<_TopPredictionItem> _extractValidTop3(dynamic rawPredictions) {
+    if (rawPredictions is! List) return const <_TopPredictionItem>[];
+
+    final validItems = <_TopPredictionItem>[];
+    for (final rawItem in rawPredictions) {
+      if (rawItem is! Map) continue;
+
+      final name = _resolvePredictionItemName(rawItem);
+      if (name == null) continue;
+
+      final rawConf = rawItem['confidence'];
+      final double? validConf =
+          (rawConf is num && rawConf.isFinite && rawConf > 0 && rawConf <= 1)
+              ? rawConf.toDouble()
+              : null;
+
+      validItems.add(_TopPredictionItem(name: name, confidence: validConf));
+      if (validItems.length == 3) break;
+    }
+    return validItems;
+  }
+
+  String? _resolvePredictionItemName(Map<dynamic, dynamic> item) {
+    for (final key in const ['display_name', 'class_name']) {
+      final candidate = item[key];
+      if (candidate is String) {
+        final trimmed = candidate.trim();
+        if (trimmed.isNotEmpty && trimmed.toLowerCase() != 'tanımlanamadı') {
+          return trimmed;
+        }
+      }
+    }
+    return null;
+  }
+
+  /// Model kaynağını çözümler. Açık source alanı her zaman önceliklidir;
+  /// eski dolaylı kural yalnızca yeni sözleşme alanları hiç olmadığında çalışır.
+  _AnalysisSource _resolveModelSource(
+    Map<String, dynamic> result, {
+    required bool hasValidTop3,
+  }) {
+    final hasSourceKey = result.containsKey('source');
+    final hasMeasuredKey = result.containsKey('confidence_measured');
+
+    if (hasSourceKey) {
+      final rawSource = result['source'];
+      if (rawSource == 'mobilenet') return _AnalysisSource.mobilenet;
+      if (rawSource == 'ollama') return _AnalysisSource.ollama;
+      if (rawSource == 'hybrid') return _AnalysisSource.hybrid;
+      return _AnalysisSource.unknown;
+    }
+
+    if (hasMeasuredKey) {
+      return _AnalysisSource.unknown;
+    }
+
+    final energy = result['energy_score'];
+    if (energy is num && energy.isFinite && hasValidTop3) {
+      return _AnalysisSource.mobilenet;
+    }
+    return _AnalysisSource.ollama;
+  }
+
+  /// Ham model puanının gösterilip gösterilemeyeceğini belirler.
+  /// Ollama ve unknown kaynaklarında hiçbir koşulda güven puanı gösterilmez.
+  bool _resolveHasMeasuredScore(
+    Map<String, dynamic> result,
+    _AnalysisSource source,
+  ) {
+    if (source != _AnalysisSource.mobilenet &&
+        source != _AnalysisSource.hybrid) {
+      return false;
+    }
+
+    final confidence = result['confidence'];
+    final hasValidConfidence = confidence is num &&
+        confidence.isFinite &&
+        confidence > 0 &&
+        confidence <= 1;
+    if (!hasValidConfidence) return false;
+
+    if (result.containsKey('confidence_measured')) {
+      final rawMeasured = result['confidence_measured'];
+      return rawMeasured is bool && rawMeasured;
+    }
+
+    return !result.containsKey('source') &&
+        !result.containsKey('confidence_measured') &&
+        source == _AnalysisSource.mobilenet;
+  }
+
+  String _disclaimerForSource(
+    _AnalysisSource source, {
+    required bool hasMeasuredScore,
+  }) {
+    switch (source) {
+      case _AnalysisSource.mobilenet:
+        if (hasMeasuredScore) {
+          return 'Bu değerler kalibre edilmemiş model puanlarıdır; '
+              'kesin doğruluk veya sağlık/besin değeri garantisi değildir. '
+              'Model şu anda 25 yemek sınıfıyla sınırlıdır.';
+        }
+        return 'Bu tahmin 25 yemek sınıfıyla sınırlı yerel model tarafından '
+            'üretilmiştir; kesin doğruluk veya sağlık/besin değeri garantisi '
+            'değildir.';
+      case _AnalysisSource.ollama:
+        return 'Yemek adı yerel Ollama modeli tarafından tahmin edilmiştir; '
+            'doğrulanmış bir sonuç değildir ve bu model için ölçülmüş bir '
+            'güven puanı bulunmamaktadır. Sağlık/besin değeri garantisi değildir.';
+      case _AnalysisSource.hybrid:
+        if (hasMeasuredScore) {
+          return 'Bu sonuç hibrit analizle değerlendirilmiştir. '
+              'Gösterilen değer kalibre edilmemiş ham model puanıdır; '
+              'kesin doğruluk veya sağlık/besin değeri garantisi değildir.';
+        }
+        return 'Bu sonuç hibrit analizle tahmin edilmiştir; '
+            'doğrulanmış bir sonuç değildir ve bu tahmin için ölçülmüş bir '
+            'güven puanı bulunmamaktadır. Sağlık/besin değeri garantisi değildir.';
+      case _AnalysisSource.unknown:
+        return 'Bu sonuç yapay zekâ tahmini olup kesin doğruluk veya '
+            'sağlık/besin değeri garantisi değildir.';
+    }
   }
 
   Widget _buildStatusCard({
@@ -326,15 +452,13 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
         );
     }
 
-    final predictions = result['top3_predictions'];
-    final hasTop3 = predictions is List && predictions.isNotEmpty;
-    // Geçici yöntem: Mevcut API sözleşmesinde yalnızca MobileNet yolu
-    // sayısal energy_score ve dolu top3_predictions döndürür. Ollama yolunda
-    // energy_score null, top3_predictions boş ve confidence sabit 0.0'dır.
-    final isMobileNet = result['energy_score'] is num && hasTop3;
+    final validTop3 = _extractValidTop3(result['top3_predictions']);
+    final source = _resolveModelSource(
+      result,
+      hasValidTop3: validTop3.isNotEmpty,
+    );
+    final hasMeasuredScore = _resolveHasMeasuredScore(result, source);
     final confidence = result['confidence'];
-    final hasMeasuredScore =
-        isMobileNet && confidence is num && confidence.isFinite && confidence > 0;
     final title = _resolveFoodTitle(result);
 
     return Container(
@@ -359,41 +483,38 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
           else
             const Text('Bu model için ölçülmüş güven puanı sunulmuyor.',
                 style: TextStyle(color: _muted, fontWeight: FontWeight.w600)),
-          if (predictions is List && predictions.isNotEmpty) ...[
+          if (validTop3.isNotEmpty) ...[
             const SizedBox(height: 14),
             const Text('İlk üç tahmin',
                 style: TextStyle(color: _ink, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
-            ...predictions.map((item) {
-              if (item is! Map) return const SizedBox.shrink();
+            ...validTop3.map((item) {
               return Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Row(
                   children: [
-                    Expanded(child: Text(item['display_name']?.toString() ?? '—',
-                        style: const TextStyle(color: _ink))),
-                    Text(_percent(item['confidence']),
-                        style: const TextStyle(color: _purple, fontWeight: FontWeight.w700)),
+                    Expanded(
+                      child: Text(item.name,
+                          style: const TextStyle(color: _ink)),
+                    ),
+                    if (hasMeasuredScore)
+                      Text(
+                        item.confidence != null ? _percent(item.confidence) : '—',
+                        style: TextStyle(
+                          color: item.confidence != null ? _purple : _muted,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                   ],
                 ),
               );
             }),
           ],
           const SizedBox(height: 6),
-          if (isMobileNet)
-            const Text(
-              'Bu değerler kalibre edilmemiş model puanlarıdır; '
-              'kesin doğruluk veya sağlık/besin değeri garantisi değildir. '
-              'Model şu anda 25 yemek sınıfıyla sınırlıdır.',
-              style: TextStyle(color: _muted, fontSize: 12, height: 1.5),
-            )
-          else
-            const Text(
-              'Yemek adı yerel Ollama modeli tarafından tahmin edilmiştir; '
-              'doğrulanmış bir sonuç değildir ve bu model için ölçülmüş bir '
-              'güven puanı bulunmamaktadır. Sağlık/besin değeri garantisi değildir.',
-              style: TextStyle(color: _muted, fontSize: 12, height: 1.5),
-            ),
+          Text(
+            _disclaimerForSource(source, hasMeasuredScore: hasMeasuredScore),
+            style: const TextStyle(color: _muted, fontSize: 12, height: 1.5),
+          ),
         ],
       ),
     );
@@ -1305,4 +1426,16 @@ class _AnalysisRequestException implements Exception {
   const _AnalysisRequestException(this.message);
 
   final String message;
+}
+
+enum _AnalysisSource { mobilenet, ollama, hybrid, unknown }
+
+class _TopPredictionItem {
+  const _TopPredictionItem({
+    required this.name,
+    required this.confidence,
+  });
+
+  final String name;
+  final double? confidence;
 }
