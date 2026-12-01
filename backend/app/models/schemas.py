@@ -16,6 +16,18 @@ class TopPrediction(BaseModel):
 
 class FoodAnalysisResponse(BaseModel):
     """Yemek analiz sonucu yanıt modeli."""
+    status: Optional[
+        Literal["predicted", "not_food", "uncertain", "error"]
+    ] = Field(
+        default=None,
+        description=(
+            "predicted: yemek tahmini üretildi; "
+            "not_food: model yemek olmadığını bildirdi; "
+            "uncertain: tanıma belirsiz; "
+            "error: servis veya yanıt biçimi hatası. "
+            "None: durum henüz belirtilmedi."
+        ),
+    )
 
     is_placeholder: bool = Field(
         default=False,

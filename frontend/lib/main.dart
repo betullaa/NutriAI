@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -27,7 +28,14 @@ class NutriApp extends StatelessWidget {
 }
 
 class NutriHomeScreen extends StatefulWidget {
-  const NutriHomeScreen({super.key});
+  const NutriHomeScreen({
+    super.key,
+    this.httpClient,
+    this.imagePicker,
+  });
+
+  final http.Client? httpClient;
+  final ImagePicker? imagePicker;
 
   @override
   State<NutriHomeScreen> createState() => _NutriHomeScreenState();
@@ -42,7 +50,9 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
   static const Color _background = Color(0xFFF9F7FF);
 
   int _selectedIndex = 0;
-  final ImagePicker _imagePicker = ImagePicker();
+  late http.Client _httpClient;
+  late bool _ownsHttpClient;
+  late ImagePicker _imagePicker;
   Uint8List? _selectedImageBytes;
   String? _selectedImageName;
   bool _isPickingImage = false;
@@ -101,24 +111,50 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
         contentType: contentType,
       ));
 
-      final streamed = await request.send().timeout(const Duration(seconds: 60));
-      final response = await http.Response.fromStream(streamed);
-      final dynamic decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      final streamed = await _httpClient
+          .send(request)
+          .timeout(const Duration(seconds: 60));
+      final response = await http.Response.fromStream(streamed)
+          .timeout(const Duration(seconds: 60));
+
+      // JSON olmayan yanıtlar (ör. düz metin 500 gövdesi) güvenle null olur.
+      dynamic decoded;
+      try {
+        decoded = jsonDecode(utf8.decode(response.bodyBytes, allowMalformed: true));
+      } catch (_) {
+        decoded = null;
+      }
 
       if (response.statusCode != 200) {
-        final detail = decoded is Map ? decoded['detail'] : null;
-        throw Exception('Sunucu HTTP ${response.statusCode}: ${detail ?? 'İstek başarısız.'}');
+        throw _AnalysisRequestException(
+            _httpErrorMessage(response.statusCode, decoded));
       }
       if (decoded is! Map<String, dynamic>) {
-        throw const FormatException('Sunucudan beklenmeyen yanıt alındı.');
+        throw const _AnalysisRequestException(
+            'Sunucudan beklenmeyen bir yanıt alındı. Lütfen tekrar dene.');
       }
       if (!mounted) return;
       setState(() => _analysisResult = decoded);
-    } catch (error) {
+    } on TimeoutException {
       if (!mounted) return;
       setState(() {
-        _analysisError = 'Analiz yapılamadı. FastAPI sunucusunun açık '
-            'olduğunu kontrol et. Ayrıntı: $error';
+        _analysisError = 'Analiz isteği zaman aşımına uğradı. Sunucu yoğun '
+            'olabilir; lütfen biraz sonra tekrar dene.';
+      });
+    } on _AnalysisRequestException catch (error) {
+      if (!mounted) return;
+      setState(() => _analysisError = error.message);
+    } on http.ClientException {
+      if (!mounted) return;
+      setState(() {
+        _analysisError = 'Sunucuya bağlanılamadı. FastAPI sunucusunun açık '
+            'olduğunu ve bağlantını kontrol et.';
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _analysisError =
+            'Analiz sırasında beklenmeyen bir hata oluştu. Lütfen tekrar dene.';
       });
     } finally {
       if (mounted) setState(() => _isAnalyzing = false);
@@ -130,12 +166,176 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
     return '%${(raw * 100).toStringAsFixed(2).replaceAll('.', ',')}';
   }
 
+  /// HTTP hata yanıtını kullanıcıya gösterilecek güvenli metne çevirir.
+  /// Teknik ayrıntılar (traceback, dosya yolu vb.) gösterilmez.
+  String _httpErrorMessage(int statusCode, dynamic decoded) {
+    final detail = decoded is Map ? _safeServerText(decoded['detail']) : null;
+
+    if (statusCode == 422) {
+      return detail ??
+          'Fotoğraf sunucu tarafından doğrulanamadı. Lütfen geçerli bir '
+              'JPG, PNG veya WebP yemek fotoğrafı seç.';
+    }
+    if (statusCode >= 500) {
+      return 'Sunucuda bir hata oluştu ve analiz tamamlanamadı. '
+          'Lütfen biraz sonra tekrar dene.';
+    }
+    return detail ??
+        'İstek sunucu tarafından kabul edilmedi (HTTP $statusCode). '
+            'Lütfen tekrar dene.';
+  }
+
+  /// Yalnızca kısa, düz metin sunucu açıklamalarını kabul eder.
+  /// FastAPI'nin liste/nesne biçimindeki doğrulama ayrıntıları reddedilir.
+  String? _safeServerText(dynamic raw, {int maxLength = 300}) {
+    if (raw is! String) return null;
+    final text = raw.trim();
+    if (text.isEmpty || text.length > maxLength) return null;
+    final lower = text.toLowerCase();
+    if (lower.contains('traceback') ||
+        lower.contains('file "') ||
+        text.contains('\\')) {
+      return null;
+    }
+    return text;
+  }
+
+  /// API status alanını çözümler. Bilinmeyen değerler başarılı tahmin
+  /// olarak gösterilmez.
+  String _resolveAnalysisStatus(Map<String, dynamic> result) {
+    final placeholder = result['is_placeholder'] == true;
+    final raw = result['status'];
+
+    if (raw == null) {
+      // Geriye dönük uyumluluk: status yoksa is_placeholder belirleyicidir.
+      return placeholder ? 'placeholder' : 'predicted';
+    }
+    if (raw == 'predicted') return placeholder ? 'placeholder' : 'predicted';
+    if (raw == 'not_food' || raw == 'uncertain' || raw == 'error') {
+      return raw as String;
+    }
+    return 'unknown';
+  }
+
+  String _resolveFoodTitle(Map<String, dynamic> result) {
+    final displayName = result['display_name'];
+    if (displayName is String && displayName.trim().isNotEmpty) {
+      return displayName.trim();
+    }
+    final foodName = result['food_name'];
+    if (foodName is String) {
+      final name = foodName.trim();
+      if (name.isNotEmpty && name.toLowerCase() != 'tanımlanamadı') {
+        return name;
+      }
+    }
+    return 'Bilinmeyen yemek';
+  }
+
+  Widget _buildStatusCard({
+    required IconData icon,
+    required Color background,
+    required Color accent,
+    required String title,
+    required String message,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: accent),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    style: TextStyle(
+                        color: accent, fontSize: 17, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                Text(message,
+                    style: const TextStyle(color: _ink, fontSize: 13, height: 1.5)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildAnalysisResult() {
     final result = _analysisResult;
     if (result == null) return const SizedBox.shrink();
-    final placeholder = result['is_placeholder'] == true;
+    final status = _resolveAnalysisStatus(result);
+    final serverMessage = _safeServerText(result['message'], maxLength: 500);
+
+    switch (status) {
+      case 'not_food':
+        return _buildStatusCard(
+          icon: Icons.no_food_outlined,
+          background: const Color(0xFFF3E8FF),
+          accent: _purple,
+          title: 'Yemek algılanmadı',
+          message: serverMessage ??
+              'Bu fotoğrafta yiyecek veya içecek algılanmadı. '
+                  'Lütfen bir yemek fotoğrafı seç.',
+        );
+      case 'uncertain':
+        return _buildStatusCard(
+          icon: Icons.help_outline_rounded,
+          background: const Color(0xFFFFF9DF),
+          accent: const Color(0xFF9A6B00),
+          title: 'Sonuç belirsiz',
+          message: serverMessage ??
+              'Fotoğraftaki yemek güvenilir şekilde belirlenemedi. '
+                  'Daha net bir fotoğrafla tekrar dene.',
+        );
+      case 'error':
+        return _buildStatusCard(
+          icon: Icons.error_outline_rounded,
+          background: const Color(0xFFFFF0EF),
+          accent: const Color(0xFF9C2424),
+          title: 'Analiz gerçekleştirilemedi',
+          message: serverMessage ??
+              'Analiz sırasında bir sorun oluştu. Lütfen tekrar dene.',
+        );
+      case 'placeholder':
+        // Status yok ve is_placeholder true: nedeni kesin bilinmiyor.
+        return _buildStatusCard(
+          icon: Icons.info_outline_rounded,
+          background: const Color(0xFFF3E8FF),
+          accent: _purple,
+          title: 'Sonuç kullanılamıyor',
+          message: serverMessage ??
+              'Bu analizde gerçek bir yemek tahmini üretilemedi. '
+                  'Lütfen tekrar dene.',
+        );
+      case 'unknown':
+        return _buildStatusCard(
+          icon: Icons.info_outline_rounded,
+          background: const Color(0xFFFFF9DF),
+          accent: const Color(0xFF9A6B00),
+          title: 'Sonuç kullanılamıyor',
+          message: 'Sunucudan tanınmayan bir sonuç durumu alındı. '
+              'Lütfen tekrar dene.',
+        );
+    }
+
     final predictions = result['top3_predictions'];
-    final title = result['display_name']?.toString() ?? 'Bilinmeyen yemek';
+    final hasTop3 = predictions is List && predictions.isNotEmpty;
+    // Geçici yöntem: Mevcut API sözleşmesinde yalnızca MobileNet yolu
+    // sayısal energy_score ve dolu top3_predictions döndürür. Ollama yolunda
+    // energy_score null, top3_predictions boş ve confidence sabit 0.0'dır.
+    final isMobileNet = result['energy_score'] is num && hasTop3;
+    final confidence = result['confidence'];
+    final hasMeasuredScore =
+        isMobileNet && confidence is num && confidence.isFinite && confidence > 0;
+    final title = _resolveFoodTitle(result);
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -150,42 +350,50 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
           const Text('Yapay zekâ tahmini',
               style: TextStyle(color: _ink, fontSize: 17, fontWeight: FontWeight.w800)),
           const SizedBox(height: 10),
-          if (placeholder)
-            const Text('Model yanıtı henüz gerçek tahmin içermiyor.',
-                style: TextStyle(color: _muted))
-          else ...[
-            Text(title,
-                style: const TextStyle(color: _purple, fontSize: 23, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 5),
-            Text('Model puanı: ${_percent(result['confidence'])}',
-                style: const TextStyle(color: _ink, fontWeight: FontWeight.w600)),
+          Text(title,
+              style: const TextStyle(color: _purple, fontSize: 23, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 5),
+          if (hasMeasuredScore)
+            Text('Model puanı: ${_percent(confidence)}',
+                style: const TextStyle(color: _ink, fontWeight: FontWeight.w600))
+          else
+            const Text('Bu model için ölçülmüş güven puanı sunulmuyor.',
+                style: TextStyle(color: _muted, fontWeight: FontWeight.w600)),
+          if (predictions is List && predictions.isNotEmpty) ...[
             const SizedBox(height: 14),
             const Text('İlk üç tahmin',
                 style: TextStyle(color: _ink, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
-            if (predictions is List)
-              ...predictions.map((item) {
-                if (item is! Map) return const SizedBox.shrink();
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(
-                    children: [
-                      Expanded(child: Text(item['display_name']?.toString() ?? '—',
-                          style: const TextStyle(color: _ink))),
-                      Text(_percent(item['confidence']),
-                          style: const TextStyle(color: _purple, fontWeight: FontWeight.w700)),
-                    ],
-                  ),
-                );
-              }),
-            const SizedBox(height: 6),
+            ...predictions.map((item) {
+              if (item is! Map) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(item['display_name']?.toString() ?? '—',
+                        style: const TextStyle(color: _ink))),
+                    Text(_percent(item['confidence']),
+                        style: const TextStyle(color: _purple, fontWeight: FontWeight.w700)),
+                  ],
+                ),
+              );
+            }),
+          ],
+          const SizedBox(height: 6),
+          if (isMobileNet)
             const Text(
               'Bu değerler kalibre edilmemiş model puanlarıdır; '
               'kesin doğruluk veya sağlık/besin değeri garantisi değildir. '
               'Model şu anda 25 yemek sınıfıyla sınırlıdır.',
               style: TextStyle(color: _muted, fontSize: 12, height: 1.5),
+            )
+          else
+            const Text(
+              'Yemek adı yerel Ollama modeli tarafından tahmin edilmiştir; '
+              'doğrulanmış bir sonuç değildir ve bu model için ölçülmüş bir '
+              'güven puanı bulunmamaktadır. Sağlık/besin değeri garantisi değildir.',
+              style: TextStyle(color: _muted, fontSize: 12, height: 1.5),
             ),
-          ],
         ],
       ),
     );
@@ -224,7 +432,33 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
 
 
   @override
+  void initState() {
+    super.initState();
+    _httpClient = widget.httpClient ?? http.Client();
+    _ownsHttpClient = widget.httpClient == null;
+    _imagePicker = widget.imagePicker ?? ImagePicker();
+  }
+
+  @override
+  void didUpdateWidget(covariant NutriHomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.httpClient != oldWidget.httpClient) {
+      if (_ownsHttpClient) {
+        _httpClient.close();
+      }
+      _httpClient = widget.httpClient ?? http.Client();
+      _ownsHttpClient = widget.httpClient == null;
+    }
+    if (widget.imagePicker != oldWidget.imagePicker) {
+      _imagePicker = widget.imagePicker ?? ImagePicker();
+    }
+  }
+
+  @override
   void dispose() {
+    if (_ownsHttpClient) {
+      _httpClient.close();
+    }
     _chatController.dispose();
     _chatScrollController.dispose();
     super.dispose();
@@ -1063,4 +1297,12 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
       ),
     );
   }
+}
+
+
+/// Kullanıcıya gösterilebilecek güvenli analiz hatası.
+class _AnalysisRequestException implements Exception {
+  const _AnalysisRequestException(this.message);
+
+  final String message;
 }

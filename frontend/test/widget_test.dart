@@ -1,30 +1,55 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:nutri_ai/main.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets(
+    'NutriApp açılışta ana sayfa başlığını, analiz butonunu ve dört sekmeyi gösterir',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(const NutriApp());
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+      // Ana sayfa başlıkları
+      expect(find.text('NutriAI'), findsOneWidget);
+      expect(find.text('Akıllı beslenme asistanı'), findsOneWidget);
+      expect(find.text('Bugün ne yedin?'), findsOneWidget);
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+      // Ana sayfadaki yemek analizi çağrı butonu
+      final heroAnalyzeButton =
+          find.widgetWithText(FilledButton, 'Yemek Analiz Et');
+      expect(heroAnalyzeButton, findsOneWidget);
+      expect(tester.widget<FilledButton>(heroAnalyzeButton).onPressed, isNotNull);
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
-  });
+      // Alt gezinme çubuğundaki dört sekme
+      expect(find.byType(NavigationDestination), findsNWidgets(4));
+      expect(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Ana Sayfa'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Analiz'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Sohbet'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Profil'),
+        ),
+        findsOneWidget,
+      );
+    },
+  );
 }
