@@ -8,6 +8,8 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
 import 'app/theme.dart';
+import 'models/nutrition_models.dart';
+import 'services/nutrition_api.dart';
 
 void main() {
   runApp(const NutriApp());
@@ -59,6 +61,25 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
   bool _isAnalyzing = false;
   Map<String, dynamic>? _analysisResult;
   String? _analysisError;
+  int _analysisRequestId = 0;
+
+  late NutritionApi _nutritionApi;
+  NutritionCatalog? _nutritionCatalog;
+  bool _isLoadingCatalog = false;
+  String? _catalogError;
+  int _catalogRequestId = 0;
+  _FoodSelectionMode? _foodSelectionMode;
+  String _foodSearch = '';
+  CatalogFood? _foodCandidate;
+  CatalogFood? _confirmedFood;
+  NutritionProfile? _selectedNutritionProfile;
+  String _portionText = '';
+  NutritionCalculationRequest? _approvedNutritionRequest;
+  int _calculationRequestId = 0;
+  bool _isCalculatingNutrition = false;
+  NutritionCalculationResult? _nutritionResult;
+  String? _calculationError;
+  String? _catalogRefreshMessage;
 
   // Sohbet durumu: Kullanıcı ve asistan mesajları sekmeler arasında korunur.
   final TextEditingController _chatController = TextEditingController();
@@ -82,7 +103,7 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
   }
 
   Future<void> _analyzeSelectedImage() async {
-    if (_isAnalyzing || _selectedImageBytes == null) return;
+    if (_isPickingImage || _isAnalyzing || _selectedImageBytes == null) return;
 
     final bytes = _selectedImageBytes!;
     final name = _selectedImageName ?? 'yemek.jpg';
@@ -96,10 +117,12 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
       return;
     }
 
+    final requestId = ++_analysisRequestId;
     setState(() {
       _isAnalyzing = true;
       _analysisError = null;
       _analysisResult = null;
+      _clearFoodSelection();
     });
 
     try {
@@ -133,31 +156,33 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
         throw const _AnalysisRequestException(
             'Sunucudan beklenmeyen bir yanıt alındı. Lütfen tekrar dene.');
       }
-      if (!mounted) return;
+      if (!mounted || requestId != _analysisRequestId) return;
       setState(() => _analysisResult = decoded);
     } on TimeoutException {
-      if (!mounted) return;
+      if (!mounted || requestId != _analysisRequestId) return;
       setState(() {
         _analysisError = 'Analiz isteği zaman aşımına uğradı. Sunucu yoğun '
             'olabilir; lütfen biraz sonra tekrar dene.';
       });
     } on _AnalysisRequestException catch (error) {
-      if (!mounted) return;
+      if (!mounted || requestId != _analysisRequestId) return;
       setState(() => _analysisError = error.message);
     } on http.ClientException {
-      if (!mounted) return;
+      if (!mounted || requestId != _analysisRequestId) return;
       setState(() {
         _analysisError = 'Sunucuya bağlanılamadı. FastAPI sunucusunun açık '
             'olduğunu ve bağlantını kontrol et.';
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || requestId != _analysisRequestId) return;
       setState(() {
         _analysisError =
             'Analiz sırasında beklenmeyen bir hata oluştu. Lütfen tekrar dene.';
       });
     } finally {
-      if (mounted) setState(() => _isAnalyzing = false);
+      if (mounted && requestId == _analysisRequestId) {
+        setState(() => _isAnalyzing = false);
+      }
     }
   }
 
@@ -521,8 +546,640 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
   }
 
 
+  void _closeFoodSelection() {
+    _foodSelectionMode = null;
+    _foodCandidate = null;
+    _foodSearch = '';
+  }
+
+  void _clearFoodSelection() {
+    _closeFoodSelection();
+    _confirmedFood = null;
+    _clearPortionDraft();
+  }
+
+  void _clearPortionDraft() {
+    _selectedNutritionProfile = null;
+    _portionText = '';
+    _approvedNutritionRequest = null;
+    _clearNutritionCalculation();
+  }
+
+  void _clearNutritionCalculation() {
+    _calculationRequestId++;
+    _isCalculatingNutrition = false;
+    _nutritionResult = null;
+    _calculationError = null;
+  }
+
+  NutritionProfile? get _activeNutritionProfile {
+    final food = _confirmedFood;
+    final profile = _selectedNutritionProfile;
+    if (food == null ||
+        !food.nutritionAvailable ||
+        profile == null ||
+        !food.profiles.contains(profile)) {
+      return null;
+    }
+    return profile;
+  }
+
+  static final _portionPattern = RegExp(r'^[0-9]+(?:[,.][0-9]+)?$');
+
+  num? get _validatedPortion {
+    final text = _portionText.trim();
+    if (!_portionPattern.hasMatch(text)) return null;
+    final grams = num.tryParse(text.replaceFirst(',', '.'));
+    if (grams == null || !grams.isFinite || grams < 0.01 || grams > 10000) {
+      return null;
+    }
+    return grams;
+  }
+
+  void _setPortionApproval(bool? confirmed) {
+    final profile = _activeNutritionProfile;
+    final grams = _validatedPortion;
+    setState(() {
+      _clearNutritionCalculation();
+      _approvedNutritionRequest =
+          confirmed == true && profile != null && grams != null
+          ? NutritionCalculationRequest(
+              profileId: profile.profileId,
+              portionG: grams,
+              confirmed: true,
+            )
+          : null;
+    });
+  }
+
+  NutritionCalculationRequest? get _currentNutritionRequest {
+    final request = _approvedNutritionRequest;
+    if (request == null ||
+        !request.confirmed ||
+        request.profileId != _activeNutritionProfile?.profileId ||
+        request.portionG != _validatedPortion) {
+      return null;
+    }
+    return request;
+  }
+
+  bool get _canCalculateNutrition =>
+      !_isCalculatingNutrition &&
+      _catalogRefreshMessage == null &&
+      _nutritionCatalog != null &&
+      _currentNutritionRequest != null;
+
+  Future<void> _calculateNutrition() async {
+    final request = _currentNutritionRequest;
+    final food = _confirmedFood;
+    final catalog = _nutritionCatalog;
+    if (!_canCalculateNutrition ||
+        request == null ||
+        food == null ||
+        catalog == null) {
+      return;
+    }
+
+    final requestId = ++_calculationRequestId;
+    bool isCurrent() =>
+        mounted &&
+        requestId == _calculationRequestId &&
+        identical(request, _currentNutritionRequest) &&
+        identical(food, _confirmedFood) &&
+        identical(catalog, _nutritionCatalog);
+
+    setState(() {
+      _isCalculatingNutrition = true;
+      _nutritionResult = null;
+      _calculationError = null;
+    });
+    try {
+      final result = await _nutritionApi.calculateNutrition(request);
+      if (!isCurrent()) return;
+      setState(() {
+        if (result.catalogVersion != catalog.catalogVersion) {
+          _catalogRefreshMessage =
+              'Besin kataloğu değişti. Devam etmek için kataloğu yenileyin.';
+          _closeFoodSelection();
+        } else if (result.foodId != food.foodId) {
+          _calculationError = 'Hesaplama yanıtı onaylanan yemekle eşleşmiyor.';
+        } else {
+          _nutritionResult = result;
+        }
+      });
+    } on NutritionApiException catch (error) {
+      if (!isCurrent()) return;
+      setState(() {
+        if (error.statusCode == 404) {
+          _catalogRefreshMessage = error.message;
+          _closeFoodSelection();
+        } else {
+          _calculationError = error.message;
+        }
+      });
+    } finally {
+      if (isCurrent()) setState(() => _isCalculatingNutrition = false);
+    }
+  }
+
+  void _refreshNutritionCatalog() {
+    if (_catalogRefreshMessage == null || _isLoadingCatalog) return;
+    setState(() {
+      _nutritionCatalog = null;
+      _catalogRefreshMessage = null;
+      _clearFoodSelection();
+      _foodSelectionMode = _FoodSelectionMode.manual;
+    });
+    unawaited(_loadNutritionCatalog());
+  }
+
+  Future<void> _loadNutritionCatalog() async {
+    if (_nutritionCatalog != null || _isLoadingCatalog) return;
+    final requestId = ++_catalogRequestId;
+    setState(() {
+      _isLoadingCatalog = true;
+      _catalogError = null;
+    });
+
+    try {
+      final catalog = await _nutritionApi.fetchCatalog();
+      if (!mounted || requestId != _catalogRequestId) return;
+      setState(() => _nutritionCatalog = catalog);
+    } on NutritionApiException catch (error) {
+      if (!mounted || requestId != _catalogRequestId) return;
+      setState(() => _catalogError = error.message);
+    } finally {
+      if (mounted && requestId == _catalogRequestId) {
+        setState(() => _isLoadingCatalog = false);
+      }
+    }
+  }
+
+  void _openFoodSelection(_FoodSelectionMode mode) {
+    if (_catalogRefreshMessage != null || _isLoadingCatalog) return;
+    setState(() {
+      _closeFoodSelection();
+      _foodSelectionMode = mode;
+    });
+    unawaited(_loadNutritionCatalog());
+  }
+
+  Set<String> _suggestedFoodClasses() {
+    final result = _analysisResult;
+    if (result == null ||
+        result['status'] != 'predicted' ||
+        _resolveAnalysisStatus(result) != 'predicted') {
+      return {};
+    }
+    final source = result['source'];
+    if (source != 'mobilenet' && source != 'hybrid') return {};
+
+    final topClasses = <String>{};
+    String? firstClass;
+    final predictions = result['top3_predictions'];
+    if (predictions is List) {
+      var visibleCount = 0;
+      for (final item in predictions) {
+        if (item is! Map || _resolvePredictionItemName(item) == null) continue;
+        final className = item['class_name'];
+        if (className is String && className.isNotEmpty) {
+          topClasses.add(className);
+          if (item['rank'] == 1) firstClass = className;
+        }
+        if (++visibleCount == 3) break;
+      }
+    }
+
+    // Hibrit yanıtta ana ad serbest Ollama metni de olabilir. Ölçülmüş
+    // puan ve yapılandırılmış birinci sınıf birlikte model kökenini doğrular.
+    final mainClass = result['food_name'];
+    final trustedMain =
+        source == 'mobilenet' ||
+        (result['confidence_measured'] == true && firstClass == mainClass);
+    return {
+      if (trustedMain && mainClass is String && mainClass.isNotEmpty) mainClass,
+      ...topClasses,
+    };
+  }
+
+  String _foodSearchKey(String text) =>
+      text.replaceAll('I', 'ı').replaceAll('İ', 'i').toLowerCase();
+
+  String _profileAvailability(CatalogFood food) => food.nutritionAvailable
+      ? 'Doğrulanmış besin profili mevcut.'
+      : 'Bu yemek için henüz doğrulanmış besin profili bulunmuyor.';
+
+  Widget _buildFoodSelection() {
+    final mode = _foodSelectionMode;
+    final confirmed = _confirmedFood;
+    final suggestedClasses = _suggestedFoodClasses();
+    final refreshMessage = _catalogRefreshMessage;
+    final catalogActionsBlocked = _isLoadingCatalog || refreshMessage != null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        OutlinedButton.icon(
+          onPressed: catalogActionsBlocked || mode == _FoodSelectionMode.manual
+              ? null
+              : () => _openFoodSelection(_FoodSelectionMode.manual),
+          icon: const Icon(Icons.restaurant_menu_rounded),
+          label: const Text('Manuel yemek seç'),
+        ),
+        if (suggestedClasses.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          OutlinedButton(
+            onPressed:
+                catalogActionsBlocked || mode == _FoodSelectionMode.suggestions
+                ? null
+                : () => _openFoodSelection(_FoodSelectionMode.suggestions),
+            child: const Text('Yemek önerilerini incele'),
+          ),
+        ],
+        if (refreshMessage != null) ...[
+          const SizedBox(height: 8),
+          Semantics(liveRegion: true, child: Text(refreshMessage)),
+          TextButton(
+            onPressed: _refreshNutritionCatalog,
+            child: const Text('Besin kataloğunu yenile'),
+          ),
+        ],
+        if (confirmed != null) ...[
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Onaylanan yemek',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  Text(confirmed.nameTr),
+                  const Text('Kullanıcı tarafından onaylandı.'),
+                  Text(_profileAvailability(confirmed)),
+                  TextButton(
+                    onPressed:
+                        catalogActionsBlocked ||
+                            mode == _FoodSelectionMode.manual
+                        ? null
+                        : () => _openFoodSelection(_FoodSelectionMode.manual),
+                    child: const Text('Yemeği değiştir'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+        if (mode != null) ...[
+          const SizedBox(height: 12),
+          _buildFoodSelectionPanel(mode, suggestedClasses),
+        ],
+        if (confirmed != null &&
+            confirmed.nutritionAvailable &&
+            confirmed.profiles.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _buildNutritionProfileForm(confirmed),
+        ],
+        if (_nutritionResult case final result?) ...[
+          const SizedBox(height: 12),
+          _buildNutritionResult(result),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildNutritionProfileForm(CatalogFood food) {
+    final profile = _activeNutritionProfile;
+    final grams = _validatedPortion;
+    final request = _currentNutritionRequest;
+    final catalogIsCurrent = _catalogRefreshMessage == null;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Besin profili',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            DropdownButton<NutritionProfile>(
+              key: const ValueKey('nutrition-profile-picker'),
+              isExpanded: true,
+              value: profile,
+              hint: const Text('Besin profili seç'),
+              items: [
+                for (final option in food.profiles)
+                  DropdownMenuItem(
+                    value: option,
+                    child: Text(
+                      option.nameTr,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+              onChanged: !catalogIsCurrent
+                  ? null
+                  : (option) {
+                      if (option == null ||
+                          option == profile ||
+                          !(_confirmedFood?.profiles.contains(option) ??
+                              false)) {
+                        return;
+                      }
+                      setState(() {
+                        _clearPortionDraft();
+                        _selectedNutritionProfile = option;
+                      });
+                    },
+            ),
+            if (profile != null) ...[
+              Text(
+                profile.nameTr,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              Text(_nutritionScopeLabel(profile.matchScope)),
+              Text('Hazırlanış: ${profile.preparation}'),
+              Text('Sınırlamalar: ${profile.limitations}'),
+              Text('Kaynak: ${profile.source.attribution}'),
+              const SizedBox(height: 12),
+              const Text(
+                'Tüketime hazır yenilebilir porsiyonu gram olarak girin. '
+                'Gramajı siz girersiniz, fotoğraftan ölçülmez.',
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                key: ValueKey('nutrition-portion-${profile.profileId}'),
+                initialValue: _portionText,
+                enabled: catalogIsCurrent,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: 'Porsiyon ağırlığı (g)',
+                  hintText: 'Örnek: 150',
+                  helperText:
+                      'Ondalık ayırıcı olarak tek virgül veya nokta kullanın. Binlik ayırıcı kullanmayın.',
+                  helperMaxLines: 3,
+                  errorText: _portionText.trim().isNotEmpty && grams == null
+                      ? '0,01 ile 10.000 g arasında geçerli bir sayı girin.'
+                      : null,
+                  errorMaxLines: 3,
+                ),
+                onChanged: (value) => setState(() {
+                  _portionText = value;
+                  _approvedNutritionRequest = null;
+                  _clearNutritionCalculation();
+                }),
+              ),
+            ],
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text(
+                'Seçtiğim besin profilini ve gramajı onaylıyorum.',
+              ),
+              value: request != null,
+              onChanged: catalogIsCurrent && profile != null && grams != null
+                  ? _setPortionApproval
+                  : null,
+            ),
+            if (catalogIsCurrent && request != null)
+              Semantics(
+                key: ValueKey('nutrition-ready-${request.profileId}'),
+                liveRegion: true,
+                child: Text(
+                  'Hesaplama için hazır: ${profile!.nameTr} · '
+                  '${request.portionG.toString().replaceFirst('.', ',')} g',
+                ),
+              ),
+            const SizedBox(height: 8),
+            FilledButton(
+              onPressed: _canCalculateNutrition ? _calculateNutrition : null,
+              child: const Text('Besinleri Hesapla'),
+            ),
+            if (_isCalculatingNutrition) ...[
+              const SizedBox(height: 8),
+              const LinearProgressIndicator(),
+              Semantics(
+                liveRegion: true,
+                child: const Text('Besin değerleri hesaplanıyor…'),
+              ),
+            ],
+            if (_calculationError case final error?)
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  error,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            if (_calculationError != null && _canCalculateNutrition)
+              TextButton(
+                onPressed: _calculateNutrition,
+                child: const Text('Hesaplamayı tekrar dene'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _nutritionScopeLabel(String scope) => scope == 'general_reference'
+      ? 'Genel referans profili'
+      : 'Belirli bir hazırlanış veya tarif türüne ait profil';
+
+  String _formatNutrient(double? value, String unit) {
+    if (value == null) return 'Veri yok';
+    if (value >= 1e21) {
+      return '${value.toStringAsExponential(2).replaceFirst('.', ',')} $unit';
+    }
+    // Backend kayan nokta gürültüsünü yalnızca gösterimde yumuşat.
+    final scaled = value * 100;
+    final rounded = (scaled + scaled * 1e-15).roundToDouble() / 100;
+    if (value > 0 && rounded == 0) return '0,01 $unit’den az';
+    final number = rounded
+        .toStringAsFixed(2)
+        .replaceFirst(RegExp(r'\.?0+$'), '');
+    return '${number.replaceFirst('.', ',')} $unit';
+  }
+
+  Widget _buildNutritionValues(NutritionValues values) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text('Enerji: ${_formatNutrient(values.energyKcal, 'kcal')}'),
+      Text('Protein: ${_formatNutrient(values.proteinG, 'g')}'),
+      Text('Toplam karbonhidrat: ${_formatNutrient(values.carbsTotalG, 'g')}'),
+      Text('Yağ: ${_formatNutrient(values.fatG, 'g')}'),
+      Text('Lif: ${_formatNutrient(values.fiberG, 'g')}'),
+      Text(
+        'Kullanılabilir karbonhidrat: ${_formatNutrient(values.carbsAvailableG, 'g')}',
+      ),
+    ],
+  );
+
+  Widget _buildNutritionResult(NutritionCalculationResult result) {
+    final source = result.source;
+    final portion = result.portionG
+        .toString()
+        .replaceFirst(RegExp(r'\.0$'), '')
+        .replaceFirst('.', ',');
+    return Card(
+      key: const ValueKey('nutrition-calculation-result'),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Tahmini besin değerleri',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            Text(result.foodNameTr),
+            Text(result.profileNameTr),
+            Text('Porsiyon: $portion g'),
+            const SizedBox(height: 8),
+            _buildNutritionValues(result.nutrients),
+            const SizedBox(height: 8),
+            Text(result.estimateNote),
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              title: Text('${result.referenceBasisG} g referans değerleri'),
+              expandedCrossAxisAlignment: CrossAxisAlignment.start,
+              children: [_buildNutritionValues(result.referenceNutrients)],
+            ),
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              title: const Text('Kaynak ve tarif bilgileri'),
+              expandedCrossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(source.attribution),
+                Text('Kaynak sürümü: ${source.sourceRelease}'),
+                Text('Kaynak kayıt kimliği: ${source.sourceRecordId}'),
+                if (source.fnddsFoodCode case final code?)
+                  Text('FNDDS kodu: $code'),
+                if (source.fdcId case final id?) Text('FDC kimliği: $id'),
+                Text('Hazırlanış: ${result.preparation}'),
+                Text(_nutritionScopeLabel(result.matchScope)),
+                Text('Sınırlamalar: ${result.limitations}'),
+                Text('Katalog sürümü: ${result.catalogVersion}'),
+                SelectableText(source.sourceUrl),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFoodSelectionPanel(
+    _FoodSelectionMode mode,
+    Set<String> suggestedClasses,
+  ) {
+    final catalog = _nutritionCatalog;
+    final isManual = mode == _FoodSelectionMode.manual;
+    final query = _foodSearchKey(_foodSearch.trim());
+    final foods = catalog == null
+        ? const <CatalogFood>[]
+        : isManual
+        ? catalog.foods
+              .where((food) => _foodSearchKey(food.nameTr).contains(query))
+              .toList()
+        : [
+            for (final code in suggestedClasses)
+              ...catalog.foods.where((food) => food.modelClass == code),
+          ];
+    final candidate = _foodCandidate;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              isManual ? 'Yemek kataloğu' : 'Yapay zekâ yemek önerileri',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            if (_isLoadingCatalog) ...[
+              const LinearProgressIndicator(),
+              const SizedBox(height: 8),
+              Semantics(
+                liveRegion: true,
+                child: const Text('Yemek kataloğu yükleniyor…'),
+              ),
+            ] else if (_catalogError case final error?) ...[
+              Semantics(liveRegion: true, child: Text(error)),
+              TextButton(
+                onPressed: _loadNutritionCatalog,
+                child: const Text('Kataloğu tekrar dene'),
+              ),
+            ] else if (catalog != null) ...[
+              if (isManual)
+                TextFormField(
+                  key: const ValueKey('nutrition-food-search'),
+                  initialValue: _foodSearch,
+                  decoration: const InputDecoration(labelText: 'Yemek ara'),
+                  onChanged: (value) => setState(() => _foodSearch = value),
+                ),
+              if (foods.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                    isManual
+                        ? 'Aramanıza uygun yemek bulunamadı.'
+                        : 'Katalogda eşleşen öneri bulunamadı. Manuel yemek seçebilirsiniz.',
+                  ),
+                )
+              else
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 280),
+                  child: ListView.builder(
+                    primary: false,
+                    shrinkWrap: true,
+                    itemCount: foods.length,
+                    itemBuilder: (context, index) {
+                      final food = foods[index];
+                      final selected = candidate?.foodId == food.foodId;
+                      return ListTile(
+                        key: ValueKey('nutrition-food-${food.foodId}'),
+                        title: Text(food.nameTr),
+                        subtitle: Text(_profileAvailability(food)),
+                        selected: selected,
+                        trailing: selected ? const Icon(Icons.check) : null,
+                        onTap: () => setState(() => _foodCandidate = food),
+                      );
+                    },
+                  ),
+                ),
+              if (candidate != null) Text('Seçilen yemek: ${candidate.nameTr}'),
+              FilledButton(
+                onPressed: candidate == null
+                    ? null
+                    : () => setState(() {
+                        _confirmedFood = candidate;
+                        _clearPortionDraft();
+                        _closeFoodSelection();
+                      }),
+                child: const Text('Yemeği onayla'),
+              ),
+            ],
+            TextButton(
+              onPressed: () => setState(_closeFoodSelection),
+              child: const Text('Yemek seçimini iptal et'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _pickImageFromGallery() async {
-    if (_isPickingImage) return;
+    if (_isPickingImage || _isAnalyzing) return;
     setState(() => _isPickingImage = true);
 
     try {
@@ -540,6 +1197,7 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
         _selectedImageName = image.name;
         _analysisResult = null;
         _analysisError = null;
+        _clearFoodSelection();
       });
     } catch (error) {
       if (!mounted) return;
@@ -557,6 +1215,7 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
     super.initState();
     _httpClient = widget.httpClient ?? http.Client();
     _ownsHttpClient = widget.httpClient == null;
+    _nutritionApi = NutritionApi(client: _httpClient);
     _imagePicker = widget.imagePicker ?? ImagePicker();
   }
 
@@ -569,6 +1228,15 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
       }
       _httpClient = widget.httpClient ?? http.Client();
       _ownsHttpClient = widget.httpClient == null;
+      _nutritionApi = NutritionApi(client: _httpClient);
+      _catalogRequestId++;
+      _nutritionCatalog = null;
+      _isLoadingCatalog = false;
+      _catalogError = null;
+      _catalogRefreshMessage = null;
+      _clearFoodSelection();
+      _analysisRequestId++;
+      _isAnalyzing = false;
     }
     if (widget.imagePicker != oldWidget.imagePicker) {
       _imagePicker = widget.imagePicker ?? ImagePicker();
@@ -1301,7 +1969,9 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
-                    onPressed: _isAnalyzing ? null : _analyzeSelectedImage,
+                    onPressed: (_isPickingImage || _isAnalyzing)
+                        ? null
+                        : _analyzeSelectedImage,
                     icon: _isAnalyzing
                         ? const SizedBox(
                             width: 18,
@@ -1335,6 +2005,8 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
                 _buildAnalysisResult(),
                 const SizedBox(height: 18),
               ],
+              _buildFoodSelection(),
+              const SizedBox(height: 18),
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
@@ -1429,6 +2101,8 @@ class _AnalysisRequestException implements Exception {
 }
 
 enum _AnalysisSource { mobilenet, ollama, hybrid, unknown }
+
+enum _FoodSelectionMode { manual, suggestions }
 
 class _TopPredictionItem {
   const _TopPredictionItem({

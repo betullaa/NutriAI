@@ -1,0 +1,1951 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:nutri_ai/app/theme.dart';
+import 'package:nutri_ai/main.dart';
+
+typedef Json = Map<String, Object?>;
+
+Json _reference() => {
+  'energy_kcal': 440,
+  'protein_g': 6.58,
+  'carbs_total_g': 37.55,
+  'carbs_available_g': null,
+  'fat_g': 29.34,
+  'fiber_g': 2.5,
+};
+
+Json _source() => {
+  'source_id': 'usda_fndds_2021_2023',
+  'source_record_id': '53441110',
+  'original_food_description': 'Baklava',
+  'source_release': 'FNDDS 2021–2023 At A Glance (2024-10)',
+  'source_url': 'https://fdc.nal.usda.gov/food-details/2708044/nutrients',
+  'license': 'CC0-1.0',
+  'attribution':
+      'U.S. Department of Agriculture, Agricultural Research Service. '
+      '2024. USDA Food and Nutrient Database for Dietary Studies 2021–2023.',
+  'method': 'published_survey_composition',
+  'fndds_food_code': '53441110',
+  'fdc_id': 2708044,
+};
+
+Json _details() => {
+  'profile_id': 'baklava_usda_mixed_nuts',
+  'preparation':
+      'Yufka, tereyağı, şerbet, badem, ceviz ve Antep fıstığı ile hazırlanan baklava.',
+  'limitations':
+      'Kaynakta Kadayif ek açıklaması bulunur. Profil belirli bir yöresel baklava çeşidini temsil etmez.',
+  'edible_basis': 'ready_to_eat_edible_portion',
+  'source_verification': 'verified',
+  'match_scope': 'general_reference',
+  'requires_user_confirmation': true,
+  'source': _source(),
+};
+
+Json _profile() => {
+  ..._details(),
+  'name_tr': 'Karışık kuruyemişli baklava (USDA referansı)',
+  'name_en': 'Mixed-nut baklava (USDA reference)',
+  'basis_g': 100,
+  'nutrients': _reference(),
+};
+
+Json _asure() => {
+  'food_id': 'asure',
+  'model_class': 'asure',
+  'name_tr': 'Aşure',
+  'name_en': 'Ashure',
+  'aliases': <String>["Noah's pudding"],
+  'nutrition_available': false,
+  'profiles': <Json>[],
+};
+
+Json _baklava() => {
+  'food_id': 'baklava',
+  'model_class': 'baklava',
+  'name_tr': 'Baklava',
+  'name_en': 'Baklava',
+  'aliases': <String>[],
+  'nutrition_available': true,
+  'profiles': [_profile()],
+};
+
+Json _catalog() => {
+  'schema_version': '1.0.0',
+  'catalog_version': '1.0.0',
+  'reference_basis_g': 100,
+  'nutrient_definitions': <String, Json>{
+    'energy_kcal': {
+      'unit': 'kcal',
+      'name_tr': 'Enerji',
+      'source_name': 'Energy (kcal)',
+      'fdc_nutrient_id': 1008,
+    },
+    'carbs_available_g': {
+      'unit': 'g',
+      'name_tr': 'Kullanılabilir karbonhidrat',
+    },
+  },
+  'foods': [_asure(), _baklava()],
+};
+
+const _manual = 'Manuel yemek seç';
+const _suggestions = 'Yemek önerilerini incele';
+const _confirm = 'Yemeği onayla';
+const _cancel = 'Yemek seçimini iptal et';
+const _approved = 'Onaylanan yemek';
+const _missingProfile =
+    'Bu yemek için henüz doğrulanmış besin profili bulunmuyor.';
+const _loading = 'Yemek kataloğu yükleniyor…';
+
+class _Picker extends ImagePicker {
+  _Picker({this.name = 'test.png', this.sizeBytes});
+
+  final String name;
+  final int? sizeBytes;
+  bool cancelNext = false;
+
+  @override
+  Future<XFile?> pickImage({
+    required ImageSource source,
+    double? maxWidth,
+    double? maxHeight,
+    int? imageQuality,
+    CameraDevice preferredCameraDevice = CameraDevice.rear,
+    bool requestFullMetadata = true,
+  }) async {
+    expect(source, ImageSource.gallery);
+    if (cancelNext) {
+      cancelNext = false;
+      return null;
+    }
+    final png = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDw'
+      'AEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    );
+    final bytes = sizeBytes == null
+        ? png
+        : (Uint8List(sizeBytes!)..setRange(0, png.length, png));
+    return XFile.fromData(bytes, path: name, name: name, mimeType: 'image/png');
+  }
+}
+
+Json _predicted({
+  String source = 'mobilenet',
+  String foodName = 'baklava',
+  String displayName = 'Model tahmini: Baklava',
+  bool measured = true,
+  List<Json> top3 = const [],
+}) => {
+  'status': 'predicted',
+  'source': source,
+  'food_name': foodName,
+  'display_name': displayName,
+  'confidence_measured': measured,
+  'confidence': 0.93,
+  'top3_predictions': top3,
+};
+
+http.Response _json(Json value, [int status = 200]) => http.Response.bytes(
+  utf8.encode(jsonEncode(value)),
+  status,
+  headers: {'content-type': 'application/json; charset=utf-8'},
+);
+
+class _Api {
+  _Api({this.catalogReply, this.analysisReply, this.calculationReply}) {
+    client = MockClient((request) async {
+      switch (request.url.path) {
+        case '/api/food/catalog':
+          expect(request.method, 'GET');
+          catalogCalls++;
+          final reply = catalogReply;
+          return reply == null ? _json(_catalog()) : reply();
+        case '/api/food/analyze':
+          expect(request.method, 'POST');
+          analysisCalls++;
+          final reply = analysisReply;
+          return reply == null ? _json(_predicted()) : reply();
+        case '/api/food/nutrition/calculate':
+          final reply = calculationReply;
+          if (reply == null) fail('Beklenmeyen porsiyon hesabı isteği.');
+          expect(request.method, 'POST');
+          expect(request.headers['content-type'], 'application/json');
+          final payload = jsonDecode(utf8.decode(request.bodyBytes)) as Json;
+          calculationRequests.add(payload);
+          return reply(payload);
+        default:
+          fail('Beklenmeyen HTTP isteği: ${request.url.path}');
+      }
+    });
+    addTearDown(client.close);
+  }
+
+  final Future<http.Response> Function()? catalogReply;
+  final Future<http.Response> Function()? analysisReply;
+  final Future<http.Response> Function(Json)? calculationReply;
+  final calculationRequests = <Json>[];
+  late final MockClient client;
+  int catalogCalls = 0;
+  int analysisCalls = 0;
+}
+
+Widget _app(_Api api, _Picker picker) => MaterialApp(
+  theme: NutriTheme.lightTheme,
+  home: NutriHomeScreen(httpClient: api.client, imagePicker: picker),
+);
+
+Finder _label(String label) => find.text(label);
+Finder _food(String id) => find.byKey(ValueKey('nutrition-food-$id'));
+Finder get _search => find.byKey(const ValueKey('nutrition-food-search'));
+
+Future<void> _tap(
+  WidgetTester tester,
+  Finder finder, {
+  bool settle = true,
+}) async {
+  await tester.ensureVisible(finder);
+  await tester.tap(finder);
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+  }
+}
+
+Future<void> _tab(WidgetTester tester, String label) => _tap(
+  tester,
+  find.descendant(of: find.byType(NavigationBar), matching: _label(label)),
+);
+
+Future<void> _open(WidgetTester tester, _Api api, _Picker picker) async {
+  await tester.pumpWidget(_app(api, picker));
+  await _tab(tester, 'Analiz');
+}
+
+Future<void> _choosePhoto(WidgetTester tester) async {
+  final first = _label('Galeriden Fotoğraf Seç');
+  await _tap(
+    tester,
+    first.evaluate().isEmpty ? _label('Başka Fotoğraf Seç') : first,
+  );
+}
+
+Future<void> _analyze(WidgetTester tester) =>
+    _tap(tester, _label('Yemeği Analiz Et'));
+
+Future<void> _manualSelect(WidgetTester tester, String id) async {
+  await _tap(tester, _label(_manual));
+  await _tap(tester, _food(id));
+  await _tap(tester, _label(_confirm));
+}
+
+void main() {
+  testWidgets(
+    'Katalog yalnızca eylemle yüklenir ve oturumda tekrar kullanılır',
+    (tester) async {
+      final pending = Completer<http.Response>();
+      final api = _Api(catalogReply: () => pending.future);
+      await _open(tester, api, _Picker());
+      expect(api.catalogCalls, 0);
+      expect(api.analysisCalls, 0);
+      await _tap(tester, _label(_manual), settle: false);
+      expect(_label(_loading), findsOneWidget);
+      final button = find.ancestor(
+        of: _label(_manual),
+        matching: find.byType(OutlinedButton),
+      );
+      expect(tester.widget<OutlinedButton>(button).onPressed, isNull);
+      await tester.tap(button, warnIfMissed: false);
+      await tester.pump();
+      expect(api.catalogCalls, 1);
+
+      pending.complete(_json(_catalog()));
+      await tester.pumpAndSettle();
+      expect(_food('asure'), findsOneWidget);
+      expect(_food('baklava'), findsOneWidget);
+      expect(_label(_approved), findsNothing);
+      await _tap(tester, _label(_cancel));
+      await _tab(tester, 'Sohbet');
+      await _tab(tester, 'Analiz');
+      expect(api.catalogCalls, 1);
+      await _tap(tester, _label(_manual));
+      expect(api.catalogCalls, 1);
+      expect(api.analysisCalls, 0);
+    },
+  );
+
+  testWidgets('Türkçe adla arama, boş sonuç ve profilsiz yemeğin açık onayı', (
+    tester,
+  ) async {
+    final api = _Api();
+    await _open(tester, api, _Picker());
+    await _tap(tester, _label(_manual));
+    await tester.ensureVisible(_search);
+    await tester.enterText(_search, 'bilinmeyen');
+    await tester.pumpAndSettle();
+    expect(_label('Aramanıza uygun yemek bulunamadı.'), findsOneWidget);
+    await tester.enterText(_search, 'AŞURE');
+    await tester.pumpAndSettle();
+    expect(_food('baklava'), findsNothing);
+    expect(_food('asure'), findsOneWidget);
+    await _tap(tester, _food('asure'));
+    expect(_label(_approved), findsNothing);
+    expect(_label('Seçilen yemek: Aşure'), findsOneWidget);
+    await _tap(tester, _label(_confirm));
+    expect(_label(_approved), findsOneWidget);
+    expect(_label('Kullanıcı tarafından onaylandı.'), findsOneWidget);
+    expect(_label(_missingProfile), findsOneWidget);
+    expect(find.textContaining('kcal'), findsNothing);
+    expect(find.byType(TextFormField), findsNothing);
+    expect(api.analysisCalls, 0);
+  });
+
+  testWidgets(
+    'Model önerisi tam model_class ile eşleşir, orijinal analiz değişmez',
+    (tester) async {
+      final catalog = _catalog()
+        ..['foods'] = [_asure(), _baklava()..['food_id'] = 'baklava_katalog'];
+      final api = _Api(catalogReply: () async => _json(catalog));
+      await _open(tester, api, _Picker());
+      await _choosePhoto(tester);
+      await _analyze(tester);
+      expect(_label('Model tahmini: Baklava'), findsOneWidget);
+      expect(_label('Model puanı: %93,00'), findsOneWidget);
+      expect(_label(_approved), findsNothing);
+      expect(api.catalogCalls, 0);
+      await _tap(tester, _label(_suggestions));
+      expect(_food('baklava_katalog'), findsOneWidget);
+      expect(_food('asure'), findsNothing);
+      await _tap(tester, _food('baklava_katalog'));
+      expect(_label(_approved), findsNothing);
+      await _tap(tester, _label(_confirm));
+      expect(_label('Doğrulanmış besin profili mevcut.'), findsOneWidget);
+      await _tap(tester, _label('Yemeği değiştir'));
+      await _tap(tester, _food('asure'));
+      await _tap(tester, _label(_cancel));
+      expect(_label('Doğrulanmış besin profili mevcut.'), findsOneWidget);
+      await _tap(tester, _label('Yemeği değiştir'));
+      await _tap(tester, _food('asure'));
+      await _tap(tester, _label(_confirm));
+      expect(_label(_missingProfile), findsOneWidget);
+      expect(_label('Model tahmini: Baklava'), findsOneWidget);
+      expect(api.catalogCalls, 1);
+    },
+  );
+
+  for (final source in ['ollama', 'hybrid']) {
+    testWidgets('$source kaynağı tek başına yemek kimliği oluşturmaz', (
+      tester,
+    ) async {
+      final api = _Api(
+        analysisReply: () async => _json(
+          _predicted(source: source, foodName: 'baklava', measured: false),
+        ),
+      );
+      await _open(tester, api, _Picker());
+      await _choosePhoto(tester);
+      await _analyze(tester);
+      expect(_label('Model tahmini: Baklava'), findsOneWidget);
+      expect(_label(_suggestions), findsNothing);
+      expect(_label(_manual), findsOneWidget);
+      expect(_label(_approved), findsNothing);
+      expect(api.catalogCalls, 0);
+    });
+  }
+
+  testWidgets(
+    'Görünen ad ve eksik ya da geçersiz Top-3 kodu katalog kimliği olmaz',
+    (tester) async {
+      final api = _Api(
+        analysisReply: () async => _json(
+          _predicted(
+            foodName: 'BAKLAVA',
+            displayName: 'baklava',
+            top3: [
+              {'display_name': 'baklava', 'confidence': 0.8},
+              {
+                'class_name': 'BAKLAVA',
+                'display_name': 'Baklava',
+                'confidence': 0.7,
+              },
+              {
+                'class_name': 'asure',
+                'display_name': 'Aşure',
+                'confidence': 0.6,
+              },
+            ],
+          ),
+        ),
+      );
+      await _open(tester, api, _Picker());
+      await _choosePhoto(tester);
+      await _analyze(tester);
+      expect(_label('İlk üç tahmin'), findsOneWidget);
+      await _tap(tester, _label(_suggestions));
+      expect(_food('baklava'), findsNothing);
+      expect(_food('asure'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Hibrit tahminde ölçülmüş puan ve Top-1 birlikte ana sınıfı destekler',
+    (tester) async {
+      final api = _Api(
+        analysisReply: () async => _json(
+          _predicted(
+            source: 'hybrid',
+            top3: [
+              {
+                'rank': 1,
+                'class_name': 'baklava',
+                'display_name': 'Baklava',
+                'confidence': 0.93,
+              },
+            ],
+          ),
+        ),
+      );
+      await _open(tester, api, _Picker());
+      await _choosePhoto(tester);
+      await _analyze(tester);
+      await _tap(tester, _label(_suggestions));
+      expect(_food('baklava'), findsOneWidget);
+      expect(_label(_approved), findsNothing);
+    },
+  );
+
+  for (final (status, title) in [
+    ('uncertain', 'Sonuç belirsiz'),
+    ('not_food', 'Yemek algılanmadı'),
+    ('error', 'Analiz gerçekleştirilemedi'),
+  ]) {
+    testWidgets('$status kartı ve bağımsız manuel seçim korunur', (
+      tester,
+    ) async {
+      final api = _Api(
+        analysisReply: () async => _json({
+          ..._predicted(
+            top3: [
+              {'class_name': 'baklava', 'confidence': 0.9},
+            ],
+          ),
+          'status': status,
+        }),
+      );
+      await _open(tester, api, _Picker());
+      await _choosePhoto(tester);
+      await _analyze(tester);
+      expect(_label(title), findsOneWidget);
+      expect(_label(_suggestions), findsNothing);
+      expect(_label('İlk üç tahmin'), findsNothing);
+      expect(_label('Model tahmini: Baklava'), findsNothing);
+      await _manualSelect(tester, 'asure');
+      expect(_label(title), findsOneWidget);
+      expect(_label(_approved), findsOneWidget);
+    });
+  }
+
+  testWidgets('Katalog hatası analizi korur ve yeniden deneme çalışır', (
+    tester,
+  ) async {
+    var requests = 0;
+    final api = _Api(
+      catalogReply: () async => ++requests == 1
+          ? _json({
+              'detail': {
+                'code': 'nutrition_catalog_unavailable',
+                'message': 'internal',
+              },
+            }, 500)
+          : _json(_catalog()),
+    );
+    await _open(tester, api, _Picker());
+    await _choosePhoto(tester);
+    await _analyze(tester);
+    await _tap(tester, _label(_manual));
+    expect(_label('Besin kataloğuna şu anda erişilemiyor.'), findsOneWidget);
+    expect(_label('Model tahmini: Baklava'), findsOneWidget);
+    await _tap(tester, _label('Kataloğu tekrar dene'));
+    expect(_food('baklava'), findsOneWidget);
+    expect(api.catalogCalls, 2);
+  });
+
+  testWidgets(
+    'Galeri iptali onayı korur, yeni fotoğraf ve analiz onayı temizler',
+    (tester) async {
+      final api = _Api();
+      final picker = _Picker();
+      await _open(tester, api, picker);
+      await _choosePhoto(tester);
+      await _manualSelect(tester, 'asure');
+      picker.cancelNext = true;
+      await _choosePhoto(tester);
+      expect(_label(_approved), findsOneWidget);
+      await _choosePhoto(tester);
+      expect(_label(_approved), findsNothing);
+      await _manualSelect(tester, 'asure');
+      await _analyze(tester);
+      expect(_label(_approved), findsNothing);
+      expect(_label('Model tahmini: Baklava'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Fotoğraf değişirse geciken katalog yanıtı eski seçimi açmaz', (
+    tester,
+  ) async {
+    final pending = Completer<http.Response>();
+    final api = _Api(catalogReply: () => pending.future);
+    await _open(tester, api, _Picker());
+    await _tap(tester, _label(_manual), settle: false);
+    await _tap(tester, _label('Galeriden Fotoğraf Seç'), settle: false);
+    expect(_label(_loading), findsNothing);
+    pending.complete(_json(_catalog()));
+    await tester.pumpAndSettle();
+    expect(_label('Yemek kataloğu'), findsNothing);
+    expect(_label(_approved), findsNothing);
+    await _manualSelect(tester, 'asure');
+    expect(api.catalogCalls, 1);
+  });
+
+  testWidgets(
+    'Eski istemci yanıtı yeni istemcinin kataloğunu ve onayını değiştirmez',
+    (tester) async {
+      final pending = Completer<http.Response>();
+      final oldApi = _Api(catalogReply: () => pending.future);
+      final newApi = _Api(
+        catalogReply: () async => _json(_catalog()..['foods'] = [_asure()]),
+      );
+      final picker = _Picker();
+      await _open(tester, oldApi, picker);
+      await _tap(tester, _label(_manual), settle: false);
+      await tester.pumpWidget(_app(newApi, picker));
+      await tester.pumpAndSettle();
+      await _manualSelect(tester, 'asure');
+      pending.complete(_json(_catalog()));
+      await tester.pumpAndSettle();
+      expect(_label(_missingProfile), findsOneWidget);
+      await _tap(tester, _label(_manual));
+      expect(_food('baklava'), findsNothing);
+      expect(newApi.catalogCalls, 1);
+    },
+  );
+
+  testWidgets('Dar ekranda uzun katalog ve Türkçe I araması çalışır', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 640);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final catalog = _catalog()
+      ..['foods'] = [
+        _asure(),
+        _baklava(),
+        for (var i = 0; i < 22; i++)
+          {
+            ..._asure(),
+            'food_id': 'food_$i',
+            'model_class': 'food_$i',
+            'name_tr': 'Uzun isme sahip örnek yemek $i',
+          },
+        {
+          ..._asure(),
+          'food_id': 'ispanak',
+          'model_class': 'ispanak',
+          'name_tr': 'Ispanak',
+        },
+      ];
+    final api = _Api(catalogReply: () async => _json(catalog));
+    await _open(tester, api, _Picker());
+    await _tap(tester, _label(_manual));
+    await tester.ensureVisible(_search);
+    await tester.enterText(_search, 'ıspanak');
+    await tester.pumpAndSettle();
+    expect(_food('ispanak'), findsOneWidget);
+    await _tap(tester, _food('ispanak'));
+    await _tap(tester, _label(_confirm));
+    expect(_label('Ispanak'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'Widget kapatıldıktan sonra gelen katalog yanıtı setState çağırmaz',
+    (tester) async {
+      final pending = Completer<http.Response>();
+      final api = _Api(catalogReply: () => pending.future);
+      await _open(tester, api, _Picker());
+      await _tap(tester, _label(_manual), settle: false);
+      await tester.pumpWidget(const SizedBox.shrink());
+      pending.complete(_json(_catalog()));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  _portionDraftTests();
+  _calculationTests();
+  _nutritionSafetyTests();
+  _integrationRegressionTests();
+}
+
+const _portionApproval = 'Seçtiğim besin profilini ve gramajı onaylıyorum.';
+const _portionError = '0,01 ile 10.000 g arasında geçerli bir sayı girin.';
+const _baklavaProfileName = 'Karışık kuruyemişli baklava (USDA referansı)';
+const _variantName = 'Ölçülü tereyağlı baklava varyantı';
+const _otherProfileName = 'Pirinçli yaprak sarma referansı';
+final _profilePicker = find.byKey(const ValueKey('nutrition-profile-picker'));
+final _portionField = find.widgetWithText(
+  TextFormField,
+  'Porsiyon ağırlığı (g)',
+);
+final _approval = find.widgetWithText(CheckboxListTile, _portionApproval);
+final _ready = find.textContaining('Hesaplama için hazır:');
+
+CheckboxListTile _approvalWidget(WidgetTester tester) =>
+    tester.widget<CheckboxListTile>(_approval);
+
+String _portionInput(WidgetTester tester) => tester
+    .widget<EditableText>(
+      find.descendant(of: _portionField, matching: find.byType(EditableText)),
+    )
+    .controller
+    .text;
+
+Future<void> _selectProfile(
+  WidgetTester tester, [
+  String name = _baklavaProfileName,
+]) async {
+  await _tap(tester, _profilePicker);
+  await _tap(tester, find.text(name).last);
+}
+
+Future<void> _enterPortion(WidgetTester tester, String value) async {
+  await tester.ensureVisible(_portionField);
+  await tester.enterText(_portionField, value);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _approveDraft(
+  WidgetTester tester, {
+  String grams = '150,5',
+}) async {
+  await _manualSelect(tester, 'baklava');
+  await _selectProfile(tester);
+  await _enterPortion(tester, grams);
+  await _tap(tester, _approval);
+  expect(_ready, findsOneWidget);
+}
+
+void _portionDraftTests() {
+  group('7.5 profil ve gramaj taslağı', () {
+    testWidgets(
+      'tahmin ve geçici aday profil açmaz, tek profil kendiliğinden seçilmez',
+      (tester) async {
+        final api = _Api();
+        await _open(tester, api, _Picker());
+        await _choosePhoto(tester);
+        await _analyze(tester);
+        expect(_profilePicker, findsNothing);
+        await _tap(tester, _label(_suggestions));
+        await _tap(tester, _food('baklava'));
+        expect(_profilePicker, findsNothing);
+        await _tap(tester, _label(_confirm));
+        expect(_profilePicker, findsOneWidget);
+        expect(_label('Besin profili seç'), findsOneWidget);
+        expect(_portionField, findsNothing);
+        expect(_approvalWidget(tester).onChanged, isNull);
+        expect(_approvalWidget(tester).value, isFalse);
+        await _selectProfile(tester);
+        expect(_portionInput(tester), isEmpty);
+        expect(tester.widget<TextFormField>(_portionField).initialValue, '');
+        expect(_label('Örnek: 150'), findsOneWidget);
+        expect(_approvalWidget(tester).onChanged, isNull);
+        expect(_label('Genel referans profili'), findsOneWidget);
+        expect(
+          _label('Hazırlanış: ${_details()['preparation']}'),
+          findsOneWidget,
+        );
+        expect(
+          _label('Sınırlamalar: ${_details()['limitations']}'),
+          findsOneWidget,
+        );
+        expect(_label('Kaynak: ${_source()['attribution']}'), findsOneWidget);
+      },
+    );
+
+    testWidgets('geçerli gramajlar açık onaya kadar istek hazırlamaz', (
+      tester,
+    ) async {
+      final api = _Api();
+      await _open(tester, api, _Picker());
+      await _manualSelect(tester, 'baklava');
+      await _selectProfile(tester);
+      for (final (input, visible) in [
+        ('150', '150'),
+        ('150,5', '150,5'),
+        ('150.5', '150,5'),
+        (' 0,01 ', '0,01'),
+        ('0.01', '0,01'),
+        ('10000', '10000'),
+      ]) {
+        await _enterPortion(tester, input);
+        expect(_portionInput(tester), input);
+        expect(_approvalWidget(tester).onChanged, isNotNull);
+        expect(_approvalWidget(tester).value, isFalse);
+        expect(_ready, findsNothing);
+        await _tap(tester, _approval);
+        expect(_approvalWidget(tester).value, isTrue);
+        expect(
+          find.byKey(const ValueKey('nutrition-ready-baklava_usda_mixed_nuts')),
+          findsOneWidget,
+        );
+        expect(
+          _label('Hesaplama için hazır: $_baklavaProfileName · $visible g'),
+          findsOneWidget,
+        );
+      }
+      await _tap(tester, _approval);
+      expect(_ready, findsNothing);
+      expect(find.textContaining('kcal'), findsNothing);
+      expect(api.catalogCalls, 1);
+      expect(api.analysisCalls, 0);
+    });
+
+    testWidgets('geçersiz metin değişmeden görünür ve onay verilemez', (
+      tester,
+    ) async {
+      await _open(tester, _Api(), _Picker());
+      await _manualSelect(tester, 'baklava');
+      await _selectProfile(tester);
+      for (final input in [
+        '150g',
+        '0',
+        '-1',
+        '0,009',
+        '10000,01',
+        '10001',
+        'NaN',
+        'Infinity',
+        '1e3',
+        '1,2.3',
+        '1.000,50',
+        '1,,5',
+        '15.',
+        '.5',
+        '1 000',
+        '',
+      ]) {
+        await _enterPortion(tester, input);
+        expect(_portionInput(tester), input, reason: input);
+        expect(_approvalWidget(tester).onChanged, isNull, reason: input);
+        expect(_ready, findsNothing, reason: input);
+        expect(
+          _label(_portionError),
+          input.isEmpty ? findsNothing : findsOneWidget,
+          reason: input,
+        );
+      }
+    });
+
+    testWidgets(
+      'başka profil veya yemek seçimi eski gramajı ve onayı temizler',
+      (tester) async {
+        final variant = _profile()
+          ..['profile_id'] = 'baklava_butter_variant'
+          ..['name_tr'] = _variantName
+          ..['match_scope'] = 'specific_variant';
+        final sarma = <String, Object?>{
+          ..._asure(),
+          'food_id': 'yaprak_sarma',
+          'model_class': 'yaprak_sarma',
+          'name_tr': 'Yaprak Sarma',
+          'nutrition_available': true,
+          'profiles': [
+            _profile()
+              ..['profile_id'] = 'sarma_fixture'
+              ..['name_tr'] = _otherProfileName,
+          ],
+        };
+        final catalog = _catalog()
+          ..['foods'] = [
+            _asure(),
+            _baklava()..['profiles'] = [_profile(), variant],
+            sarma,
+          ];
+        await _open(
+          tester,
+          _Api(catalogReply: () async => _json(catalog)),
+          _Picker(),
+        );
+        await _approveDraft(tester);
+        await _tap(tester, _profilePicker);
+        expect(_label(_otherProfileName), findsNothing);
+        await _tap(tester, _label(_variantName).last);
+        expect(
+          _label('Belirli bir hazırlanış veya tarif türüne ait profil'),
+          findsOneWidget,
+        );
+        expect(_portionInput(tester), isEmpty);
+        expect(_approvalWidget(tester).onChanged, isNull);
+        expect(_ready, findsNothing);
+        await _enterPortion(tester, '75');
+        await _tap(tester, _approval);
+        expect(
+          find.byKey(const ValueKey('nutrition-ready-baklava_butter_variant')),
+          findsOneWidget,
+        );
+
+        await _tap(tester, _label('Yemeği değiştir'));
+        await _tap(tester, _food('asure'));
+        await _tap(tester, _label(_confirm));
+        expect(_label(_missingProfile), findsOneWidget);
+        expect(_profilePicker, findsNothing);
+        expect(_portionField, findsNothing);
+        expect(_approval, findsNothing);
+        expect(_ready, findsNothing);
+
+        await _tap(tester, _label('Yemeği değiştir'));
+        await _tap(tester, _food('yaprak_sarma'));
+        await _tap(tester, _label(_confirm));
+        await _selectProfile(tester, _otherProfileName);
+        expect(_portionInput(tester), isEmpty);
+        expect(_approvalWidget(tester).value, isFalse);
+      },
+    );
+
+    testWidgets('gramaj düzenlemesi eski onayı kaldırır, profil seçili kalır', (
+      tester,
+    ) async {
+      await _open(tester, _Api(), _Picker());
+      await _approveDraft(tester, grams: '150');
+      await _enterPortion(tester, '150g');
+      expect(_approvalWidget(tester).onChanged, isNull);
+      expect(_approvalWidget(tester).value, isFalse);
+      expect(_ready, findsNothing);
+      await _enterPortion(tester, '150');
+      expect(_approvalWidget(tester).onChanged, isNotNull);
+      expect(_approvalWidget(tester).value, isFalse);
+      expect(_ready, findsNothing);
+    });
+
+    testWidgets(
+      'manuel seçim ve galeri iptali ile sekme geçişi taslağı korur',
+      (tester) async {
+        final api = _Api();
+        final picker = _Picker();
+        await _open(tester, api, picker);
+        await _approveDraft(tester);
+        await _tap(tester, _label('Yemeği değiştir'));
+        await _tap(tester, _food('asure'));
+        await _tap(tester, _label(_cancel));
+        expect(_ready, findsOneWidget);
+        picker.cancelNext = true;
+        await _choosePhoto(tester);
+        expect(_ready, findsOneWidget);
+        await _tab(tester, 'Sohbet');
+        await _tab(tester, 'Analiz');
+        expect(_portionInput(tester), '150,5');
+        expect(_approvalWidget(tester).value, isTrue);
+        expect(_ready, findsOneWidget);
+        expect(api.catalogCalls, 1);
+      },
+    );
+
+    testWidgets(
+      'yeni fotoğraf, yeni analiz ve istemci değişimi taslağı temizler',
+      (tester) async {
+        final api = _Api();
+        final picker = _Picker();
+        await _open(tester, api, picker);
+        await _approveDraft(tester);
+        await _choosePhoto(tester);
+        expect(_profilePicker, findsNothing);
+        expect(_ready, findsNothing);
+        await _approveDraft(tester);
+        await _analyze(tester);
+        expect(_profilePicker, findsNothing);
+        expect(_ready, findsNothing);
+        await _approveDraft(tester);
+        final replacement = _Api();
+        await tester.pumpWidget(_app(replacement, picker));
+        await tester.pumpAndSettle();
+        expect(_profilePicker, findsNothing);
+        expect(_ready, findsNothing);
+        expect(replacement.catalogCalls, 0);
+        await _manualSelect(tester, 'baklava');
+        await _selectProfile(tester);
+        expect(_portionInput(tester), isEmpty);
+        expect(_approvalWidget(tester).value, isFalse);
+      },
+    );
+
+    testWidgets('dar ekranda uzun açıklamalar, klavye ve ekranın kapanması', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 640);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+      final longNote = List.filled(
+        6,
+        'Bu besin profili yalnızca belirtilen hazırlanış türünü temsil eder.',
+      ).join(' ');
+      final catalog = _catalog()
+        ..['foods'] = [
+          _baklava()..['profiles'] = [_profile()..['limitations'] = longNote],
+        ];
+      await _open(
+        tester,
+        _Api(catalogReply: () async => _json(catalog)),
+        _Picker(),
+      );
+      await _manualSelect(tester, 'baklava');
+      await _selectProfile(tester);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 240);
+      await tester.pumpAndSettle();
+      await _enterPortion(tester, '50');
+      await _tap(tester, _approval);
+      expect(_ready, findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  });
+}
+
+
+const _calculateLabel = 'Besinleri Hesapla';
+const _calcLoading = 'Besin değerleri hesaplanıyor…';
+final _resultCard = find.byKey(const ValueKey('nutrition-calculation-result'));
+
+Finder _resultLabel(String label) =>
+    find.descendant(of: _resultCard, matching: _label(label));
+
+FilledButton _calculateButton(WidgetTester tester) => tester
+    .widget<FilledButton>(find.widgetWithText(FilledButton, _calculateLabel));
+
+Future<void> _calculate(WidgetTester tester, {bool settle = true}) =>
+    _tap(tester, _label(_calculateLabel), settle: settle);
+
+Json _calculated(Json request) => {
+  ..._details(),
+  'profile_id': request['profile_id'],
+  'food_id': 'baklava',
+  'food_name_tr': 'Baklava',
+  'food_name_en': 'Baklava',
+  'profile_name_tr': _baklavaProfileName,
+  'profile_name_en': 'Mixed-nut baklava (USDA reference)',
+  'portion_g': request['portion_g'],
+  'reference_basis_g': 100,
+  'catalog_version': '1.0.0',
+  'nutrients': <String, Object?>{
+    'energy_kcal': 660.0,
+    'protein_g': 9.870000000000001,
+    'carbs_total_g': 56.324999999999996,
+    'carbs_available_g': null,
+    'fat_g': 44.01,
+    'fiber_g': 3.75,
+  },
+  'reference_nutrients': _reference(),
+  'estimate_note': 'Gramaj kullanıcı girdisidir ve fotoğraftan ölçülmez.',
+};
+
+void _calculationTests() {
+  group('7.6 besin hesabı', () {
+    testWidgets('önkoşullar ve son onay tek başına POST başlatmaz', (
+      tester,
+    ) async {
+      final api = _Api(
+        calculationReply: (request) async => _json(_calculated(request)),
+      );
+      await _open(tester, api, _Picker());
+      expect(_label(_calculateLabel), findsNothing);
+      await _manualSelect(tester, 'asure');
+      expect(_label(_calculateLabel), findsNothing);
+      await _tap(tester, _label('Yemeği değiştir'));
+      await _tap(tester, _food('baklava'));
+      expect(_label(_calculateLabel), findsNothing);
+      await _tap(tester, _label(_confirm));
+      expect(_calculateButton(tester).onPressed, isNull);
+      await _selectProfile(tester);
+      await _enterPortion(tester, '10000,01');
+      expect(_calculateButton(tester).onPressed, isNull);
+      await _enterPortion(tester, '150,5');
+      expect(_calculateButton(tester).onPressed, isNull);
+      await _tap(tester, _approval);
+      expect(_calculateButton(tester).onPressed, isNotNull);
+      expect(api.calculationRequests, isEmpty);
+      await _calculate(tester);
+      expect(api.calculationRequests.single, {
+        'profile_id': 'baklava_usda_mixed_nuts',
+        'portion_g': 150.5,
+        'confirmed': true,
+      });
+      expect(_resultLabel('Porsiyon: 150,5 g'), findsOneWidget);
+    });
+
+    testWidgets('porsiyon, 100 g referansı ve kaynak ayrı gösterilir', (
+      tester,
+    ) async {
+      final api = _Api(
+        calculationReply: (request) async => _json(_calculated(request)),
+      );
+      await _open(tester, api, _Picker());
+      await _choosePhoto(tester);
+      await _analyze(tester);
+      await _approveDraft(tester, grams: '150');
+      await _calculate(tester);
+      for (final label in [
+        'Tahmini besin değerleri',
+        'Baklava',
+        _baklavaProfileName,
+        'Porsiyon: 150 g',
+        'Enerji: 660 kcal',
+        'Protein: 9,87 g',
+        'Toplam karbonhidrat: 56,33 g',
+        'Yağ: 44,01 g',
+        'Lif: 3,75 g',
+        'Kullanılabilir karbonhidrat: Veri yok',
+        'Gramaj kullanıcı girdisidir ve fotoğraftan ölçülmez.',
+      ]) {
+        expect(_resultLabel(label), findsOneWidget, reason: label);
+      }
+      expect(_label('Model tahmini: Baklava'), findsOneWidget);
+      expect(_resultLabel('Enerji: 440 kcal'), findsNothing);
+      await _tap(tester, _resultLabel('100 g referans değerleri'));
+      for (final label in [
+        'Enerji: 440 kcal',
+        'Protein: 6,58 g',
+        'Toplam karbonhidrat: 37,55 g',
+        'Yağ: 29,34 g',
+        'Lif: 2,5 g',
+      ]) {
+        expect(_resultLabel(label), findsOneWidget);
+      }
+      await _tap(tester, _resultLabel('Kaynak ve tarif bilgileri'));
+      for (final label in [
+        _source()['attribution'] as String,
+        'Kaynak kayıt kimliği: 53441110',
+        'FNDDS kodu: 53441110',
+        'FDC kimliği: 2708044',
+        'Katalog sürümü: 1.0.0',
+        'Kaynak sürümü: FNDDS 2021–2023 At A Glance (2024-10)',
+        'Hazırlanış: ${_details()['preparation']}',
+        'Sınırlamalar: ${_details()['limitations']}',
+        _source()['source_url'] as String,
+      ]) {
+        expect(_resultLabel(label), findsOneWidget, reason: label);
+      }
+    });
+
+    testWidgets(
+      'dar ekranda gerçek sıfır, küçük pozitif ve eksik kimlikler ayırt edilir',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(360, 640);
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final api = _Api(
+          calculationReply: (request) async {
+            final data = _calculated(request);
+            (data['nutrients'] as Json)
+              ..['fiber_g'] = 0
+              ..['carbs_available_g'] = 0
+              ..['protein_g'] = 0.00002;
+            (data['source'] as Json)
+              ..remove('fndds_food_code')
+              ..['fdc_id'] = null;
+            return _json(data);
+          },
+        );
+        await _open(tester, api, _Picker());
+        await _approveDraft(tester);
+        await _calculate(tester);
+        expect(_resultLabel('Lif: 0 g'), findsOneWidget);
+        expect(
+          _resultLabel('Kullanılabilir karbonhidrat: 0 g'),
+          findsOneWidget,
+        );
+        expect(_resultLabel('Protein: 0,01 g’den az'), findsOneWidget);
+        await _tap(tester, _resultLabel('Kaynak ve tarif bilgileri'));
+        expect(find.textContaining('FDC kimliği:'), findsNothing);
+        expect(find.textContaining('FNDDS kodu:'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'çift gönderim engellenir ve geçici hata açıkça yeniden denenebilir',
+      (tester) async {
+        final pending = Completer<http.Response>();
+        var calls = 0;
+        final api = _Api(
+          calculationReply: (request) => ++calls == 1
+              ? pending.future
+              : Future.value(_json(_calculated(request))),
+        );
+        await _open(tester, api, _Picker());
+        await _approveDraft(tester);
+        await _calculate(tester, settle: false);
+        expect(_label(_calcLoading), findsOneWidget);
+        expect(_calculateButton(tester).onPressed, isNull);
+        await tester.tap(_label(_calculateLabel), warnIfMissed: false);
+        await tester.pump();
+        expect(api.calculationRequests, hasLength(1));
+        pending.complete(
+          _json({
+            'detail': {'code': 'invalid_portion', 'message': 'Gizli ayrıntı'},
+          }, 422),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          _label('Besin profili, gramaj veya onay bilgilerini kontrol edin.'),
+          findsOneWidget,
+        );
+        expect(_label('Gizli ayrıntı'), findsNothing);
+        expect(_approvalWidget(tester).value, isTrue);
+        expect(_resultCard, findsNothing);
+        expect(api.calculationRequests, hasLength(1));
+        await _tap(tester, _label('Hesaplamayı tekrar dene'));
+        expect(api.calculationRequests, hasLength(2));
+        expect(_resultCard, findsOneWidget);
+      },
+    );
+
+    testWidgets('timeout ve bozuk JSON sonuç üretmez', (tester) async {
+      final delayed = Completer<http.Response>();
+      var calls = 0;
+      final api = _Api(
+        calculationReply: (_) => ++calls == 1
+            ? delayed.future
+            : Future.value(http.Response('{', 200)),
+      );
+      await _open(tester, api, _Picker());
+      await _approveDraft(tester);
+      await _calculate(tester, settle: false);
+      await tester.pump(const Duration(seconds: 21));
+      await tester.pumpAndSettle();
+      expect(_label('Besin sunucusu zamanında yanıt vermedi.'), findsOneWidget);
+      expect(_resultCard, findsNothing);
+      expect(_approvalWidget(tester).value, isTrue);
+      await _tap(tester, _label('Hesaplamayı tekrar dene'));
+      expect(_label('Sunucudan geçersiz besin verisi alındı.'), findsOneWidget);
+      delayed.complete(_json(_calculated(api.calculationRequests.first)));
+      await tester.pumpAndSettle();
+      expect(_resultCard, findsNothing);
+    });
+
+    testWidgets('yemek kimliği uyuşmazlığı reddedilir', (tester) async {
+      final api = _Api(
+        calculationReply: (request) async =>
+            _json(_calculated(request)..['food_id'] = 'asure'),
+      );
+      await _open(tester, api, _Picker());
+      await _approveDraft(tester);
+      await _calculate(tester);
+      expect(_resultCard, findsNothing);
+      expect(
+        _label('Hesaplama yanıtı onaylanan yemekle eşleşmiyor.'),
+        findsOneWidget,
+      );
+      expect(api.calculationRequests, hasLength(1));
+    });
+
+    for (final missingProfile in [false, true]) {
+      testWidgets(
+        'katalog sorunu açık yenileme gerektirir (404: $missingProfile)',
+        (tester) async {
+          var catalogs = 0;
+          final api = _Api(
+            catalogReply: () async => _json(
+              _catalog()
+                ..['catalog_version'] = ++catalogs == 1 ? '1.0.0' : '1.1.0',
+            ),
+            calculationReply: (request) async => missingProfile
+                ? _json({
+                    'detail': {
+                      'code': 'profile_not_found',
+                      'message': 'internal',
+                    },
+                  }, 404)
+                : _json(_calculated(request)..['catalog_version'] = '1.1.0'),
+          );
+          await _open(tester, api, _Picker());
+          await _approveDraft(tester);
+          await _calculate(tester);
+          expect(_resultCard, findsNothing);
+          expect(_calculateButton(tester).onPressed, isNull);
+          expect(_label('Hesaplamayı tekrar dene'), findsNothing);
+          expect(api.catalogCalls, 1);
+          await _tap(tester, _label('Besin kataloğunu yenile'));
+          expect(api.catalogCalls, 2);
+          expect(api.calculationRequests, hasLength(1));
+          expect(_food('baklava'), findsOneWidget);
+          expect(_profilePicker, findsNothing);
+        },
+      );
+    }
+
+    testWidgets(
+      'eski başarı ve hata güncel sonucu veya yüklenmeyi değiştirmez',
+      (tester) async {
+        final replies = List.generate(3, (_) => Completer<http.Response>());
+        var index = 0;
+        final api = _Api(calculationReply: (_) => replies[index++].future);
+        await _open(tester, api, _Picker());
+        await _approveDraft(tester);
+        await _calculate(tester, settle: false);
+        await _enterPortion(tester, '151');
+        await _tap(tester, _approval);
+        await _calculate(tester, settle: false);
+        await _enterPortion(tester, '152');
+        await _tap(tester, _approval);
+        await _calculate(tester, settle: false);
+        replies[0].complete(_json(_calculated(api.calculationRequests[0])));
+        replies[1].complete(_json({'detail': 'internal'}, 500));
+        await tester.pump();
+        expect(_label(_calcLoading), findsOneWidget);
+        expect(_label('Besin kataloğuna şu anda erişilemiyor.'), findsNothing);
+        expect(_resultCard, findsNothing);
+        replies[2].complete(_json(_calculated(api.calculationRequests[2])));
+        await tester.pumpAndSettle();
+        expect(_resultLabel('Porsiyon: 152 g'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'profil, yemek ve istemci değişiminden sonra eski yanıtlar elenir',
+      (tester) async {
+        final replies = List.generate(3, (_) => Completer<http.Response>());
+        var index = 0;
+        final variant = _profile()
+          ..['profile_id'] = 'baklava_variant'
+          ..['name_tr'] = _variantName;
+        final api = _Api(
+          catalogReply: () async => _json(
+            _catalog()
+              ..['foods'] = [
+                _asure(),
+                _baklava()..['profiles'] = [_profile(), variant],
+              ],
+          ),
+          calculationReply: (_) => replies[index++].future,
+        );
+        final picker = _Picker();
+        await _open(tester, api, picker);
+        await _approveDraft(tester);
+        await _calculate(tester, settle: false);
+        await _tap(tester, _profilePicker, settle: false);
+        await tester.pump(const Duration(milliseconds: 350));
+        await _tap(tester, _label(_variantName).last);
+        replies[0].complete(_json(_calculated(api.calculationRequests[0])));
+        await tester.pumpAndSettle();
+        expect(_resultCard, findsNothing);
+        await _enterPortion(tester, '80');
+        await _tap(tester, _approval);
+        await _calculate(tester, settle: false);
+        await _tap(tester, _label('Yemeği değiştir'), settle: false);
+        await _tap(tester, _food('asure'), settle: false);
+        await _tap(tester, _label(_confirm));
+        replies[1].complete(_json(_calculated(api.calculationRequests[1])));
+        await tester.pumpAndSettle();
+        expect(_resultCard, findsNothing);
+        await _tap(tester, _label('Yemeği değiştir'));
+        await _tap(tester, _food('baklava'));
+        await _tap(tester, _label(_confirm));
+        await _selectProfile(tester);
+        await _enterPortion(tester, '150');
+        await _tap(tester, _approval);
+        await _calculate(tester, settle: false);
+        await tester.pumpWidget(_app(_Api(), picker));
+        replies[2].complete(_json(_calculated(api.calculationRequests[2])));
+        await tester.pumpAndSettle();
+        expect(_resultCard, findsNothing);
+        expect(_label(_calcLoading), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'iptaller ve sekme geçişi sonucu korur, değişiklikler temizler',
+      (tester) async {
+        final variant = _profile()
+          ..['profile_id'] = 'baklava_variant'
+          ..['name_tr'] = _variantName;
+        final api = _Api(
+          catalogReply: () async => _json(
+            _catalog()
+              ..['foods'] = [
+                _asure(),
+                _baklava()..['profiles'] = [_profile(), variant],
+              ],
+          ),
+          calculationReply: (request) async => _json(_calculated(request)),
+        );
+        final picker = _Picker();
+        await _open(tester, api, picker);
+        await _choosePhoto(tester);
+        await _approveDraft(tester);
+        await _calculate(tester);
+        await _tap(tester, _label('Yemeği değiştir'));
+        await _tap(tester, _food('asure'));
+        await _tap(tester, _label(_cancel));
+        picker.cancelNext = true;
+        await _choosePhoto(tester);
+        await _tab(tester, 'Sohbet');
+        await _tab(tester, 'Analiz');
+        expect(_resultCard, findsOneWidget);
+        expect(api.calculationRequests, hasLength(1));
+        await _tap(tester, _approval);
+        expect(_resultCard, findsNothing);
+        await _tap(tester, _approval);
+        await _calculate(tester);
+        await _enterPortion(tester, '151');
+        expect(_resultCard, findsNothing);
+        await _tap(tester, _approval);
+        await _calculate(tester);
+        await _analyze(tester);
+        expect(_resultCard, findsNothing);
+        await _approveDraft(tester);
+        await _calculate(tester);
+        await _choosePhoto(tester);
+        expect(_resultCard, findsNothing);
+        await _approveDraft(tester);
+        await _calculate(tester);
+        await _selectProfile(tester, _variantName);
+        expect(_resultCard, findsNothing);
+      },
+    );
+
+    testWidgets('widget kapatıldıktan sonra hesaplama yanıtı göz ardı edilir', (
+      tester,
+    ) async {
+      final pending = Completer<http.Response>();
+      final api = _Api(calculationReply: (_) => pending.future);
+      await _open(tester, api, _Picker());
+      await _approveDraft(tester);
+      await _calculate(tester, settle: false);
+      await tester.pumpWidget(const SizedBox.shrink());
+      pending.complete(_json(_calculated(api.calculationRequests.single)));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  });
+}
+
+
+void _nutritionSafetyTests() {
+  group('7.7 besin akışı güvenliği', () {
+    testWidgets(
+      'başarısız yenileme eski kataloğu açmaz ve yeni profil yeniden onaylanır',
+      (tester) async {
+        final originalCalculation = Completer<http.Response>();
+        final refresh = Completer<http.Response>();
+        final newProfile = _profile()
+          ..['profile_id'] = 'baklava_updated'
+          ..['name_tr'] = 'Yenilenen baklava profili';
+        int catalogCalls = 0;
+        final api = _Api(
+          catalogReply: () async {
+            switch (++catalogCalls) {
+              case 1:
+                return _json(_catalog());
+              case 2:
+                return refresh.future;
+              default:
+                return _json(
+                  _catalog()
+                    ..['catalog_version'] = '1.1.0'
+                    ..['foods'] = [
+                      _baklava()..['profiles'] = [newProfile],
+                    ],
+                );
+            }
+          },
+          calculationReply: (request) async => request['portion_g'] == 150
+              ? originalCalculation.future
+              : _json(_calculated(request)..['catalog_version'] = '1.1.0'),
+        );
+        await _open(tester, api, _Picker());
+        await _choosePhoto(tester);
+        await _analyze(tester);
+        await _approveDraft(tester, grams: '150');
+        await _calculate(tester, settle: false);
+        await _enterPortion(tester, '151');
+        await _tap(tester, _approval);
+        await _calculate(tester);
+        expect(api.catalogCalls, 1);
+        expect(_ready, findsNothing);
+        expect(_calculateButton(tester).onPressed, isNull);
+        await _tap(tester, _label('Besin kataloğunu yenile'), settle: false);
+        expect(_label(_loading), findsOneWidget);
+        await tester.tap(_label(_manual), warnIfMissed: false);
+        await tester.pump();
+        expect(api.catalogCalls, 2);
+
+        originalCalculation.complete(
+          _json(_calculated(api.calculationRequests.first)),
+        );
+        await tester.pump();
+        expect(_resultCard, findsNothing);
+        expect(_label(_loading), findsOneWidget);
+        refresh.complete(
+          _json({
+            'detail': {
+              'code': 'nutrition_catalog_unavailable',
+              'message': 'internal',
+            },
+          }, 500),
+        );
+        await tester.pumpAndSettle();
+        expect(_label(_loading), findsNothing);
+        expect(
+          _label('Besin kataloğuna şu anda erişilemiyor.'),
+          findsOneWidget,
+        );
+        expect(_label('Model tahmini: Baklava'), findsOneWidget);
+        expect(_food('baklava'), findsNothing);
+        expect(_profilePicker, findsNothing);
+        expect(_label(_calculateLabel), findsNothing);
+        expect(api.catalogCalls, 2);
+
+        await _tap(tester, _label('Kataloğu tekrar dene'));
+        expect(api.catalogCalls, 3);
+        expect(api.calculationRequests, hasLength(2));
+        expect(_food('asure'), findsNothing);
+        expect(_ready, findsNothing);
+        await _tap(tester, _food('baklava'));
+        await _tap(tester, _label(_confirm));
+        await _tap(tester, _profilePicker);
+        expect(_label(_baklavaProfileName), findsNothing);
+        await _tap(tester, _label('Yenilenen baklava profili').last);
+        expect(_portionInput(tester), isEmpty);
+        expect(_approvalWidget(tester).value, isFalse);
+      },
+    );
+
+    testWidgets(
+      'yeni analiz geçersiz katalog için yenileme yolunu kaybettirmez',
+      (tester) async {
+        final api = _Api(
+          calculationReply: (request) async =>
+              _json(_calculated(request)..['catalog_version'] = '1.1.0'),
+        );
+        await _open(tester, api, _Picker());
+        await _choosePhoto(tester);
+        await _analyze(tester);
+        await _approveDraft(tester);
+        await _calculate(tester);
+        await _analyze(tester);
+        expect(_label('Model tahmini: Baklava'), findsOneWidget);
+        expect(_profilePicker, findsNothing);
+        final button = find.ancestor(
+          of: _label(_manual),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is OutlinedButton,
+          ),
+        );
+        expect(tester.widget<OutlinedButton>(button).onPressed, isNull);
+        await _tap(tester, _label('Besin kataloğunu yenile'));
+        expect(api.catalogCalls, 2);
+        expect(api.calculationRequests, hasLength(1));
+      },
+    );
+
+    testWidgets(
+      'timeout sonrası yeni gramajın başarısı eski ağ yanıtından etkilenmez',
+      (tester) async {
+        final timedOut = Completer<http.Response>();
+        final api = _Api(
+          calculationReply: (request) async => request['portion_g'] == 150
+              ? timedOut.future
+              : _json(_calculated(request)),
+        );
+        await _open(tester, api, _Picker());
+        await _approveDraft(tester, grams: '150');
+        await _calculate(tester, settle: false);
+        await tester.pump(const Duration(seconds: 21));
+        await tester.pumpAndSettle();
+        expect(
+          _label('Besin sunucusu zamanında yanıt vermedi.'),
+          findsOneWidget,
+        );
+        expect(_label(_calcLoading), findsNothing);
+        expect(api.calculationRequests, hasLength(1));
+        expect(_approvalWidget(tester).value, isTrue);
+
+        await _enterPortion(tester, '152');
+        expect(_calculateButton(tester).onPressed, isNull);
+        expect(_label('Besin sunucusu zamanında yanıt vermedi.'), findsNothing);
+        await _tap(tester, _approval);
+        await _calculate(tester);
+        expect(_resultLabel('Porsiyon: 152 g'), findsOneWidget);
+        timedOut.complete(_json(_calculated(api.calculationRequests.first)));
+        await tester.pumpAndSettle();
+        expect(_resultLabel('Porsiyon: 150 g'), findsNothing);
+        expect(_resultLabel('Porsiyon: 152 g'), findsOneWidget);
+        expect(api.calculationRequests, hasLength(2));
+      },
+    );
+
+    testWidgets(
+      'onayı kaldırıp aynı değerleri onaylamak eski isteği geçerli kılmaz',
+      (tester) async {
+        final pending = Completer<http.Response>();
+        final api = _Api(calculationReply: (_) => pending.future);
+        await _open(tester, api, _Picker());
+        await _approveDraft(tester, grams: '150');
+        await _calculate(tester, settle: false);
+        await _tap(tester, _approval);
+        expect(_label(_calcLoading), findsNothing);
+        expect(_calculateButton(tester).onPressed, isNull);
+        await _tap(tester, _approval);
+        pending.complete(_json(_calculated(api.calculationRequests.single)));
+        await tester.pumpAndSettle();
+        expect(_resultCard, findsNothing);
+        expect(_calculateButton(tester).onPressed, isNotNull);
+        expect(api.calculationRequests, hasLength(1));
+      },
+    );
+
+    testWidgets(
+      'dar ekranda sunucu, UTF-8 ve model hataları güvenli ve tekrar denenebilir',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(360, 640);
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        const privateDetail = 'Traceback: private-server-path';
+        var index = 0;
+        final api = _Api(
+          calculationReply: (request) async {
+            final invalidModel = _calculated(request)..remove('nutrients');
+            return switch (index++) {
+              0 => _json({'detail': privateDetail}, 400),
+              1 => _json({
+                'detail': {
+                  'code': 'nutrition_catalog_unavailable',
+                  'message': privateDetail,
+                },
+              }, 500),
+              2 => http.Response.bytes([0xff, 0xfe], 200),
+              3 => _json(invalidModel),
+              _ => _json(
+                _calculated(request)..['profile_id'] = 'yanlis_profil',
+              ),
+            };
+          },
+        );
+        await _open(tester, api, _Picker());
+        await _approveDraft(tester);
+        for (final (attempt, message) in [
+          'Gönderilen besin isteği okunamadı.',
+          'Besin kataloğuna şu anda erişilemiyor.',
+          'Sunucudan geçersiz besin verisi alındı.',
+          'Sunucudan geçersiz besin verisi alındı.',
+          'Hesaplama yanıtı seçilen profil veya gramajla eşleşmiyor.',
+        ].indexed) {
+          if (attempt == 0) {
+            await _calculate(tester);
+          } else {
+            await _tap(tester, _label('Hesaplamayı tekrar dene'));
+          }
+          expect(_label(message), findsOneWidget);
+          expect(_label(privateDetail), findsNothing);
+          expect(_resultCard, findsNothing);
+          expect(_label(_calcLoading), findsNothing);
+          expect(_approvalWidget(tester).value, isTrue);
+          expect(api.calculationRequests, hasLength(attempt + 1));
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'küçük enerji ve makro değerleri kendi birimleriyle gösterilir',
+      (tester) async {
+        final api = _Api(
+          calculationReply: (request) async {
+            final result = _calculated(request);
+            (result['nutrients'] as Json)
+              ..['energy_kcal'] = 0.001
+              ..['protein_g'] = 0.001
+              ..['carbs_total_g'] = 0.005
+              ..['fat_g'] = 0;
+            return _json(result);
+          },
+        );
+        await _open(tester, api, _Picker());
+        await _approveDraft(tester);
+        await _calculate(tester);
+        expect(_resultLabel('Enerji: 0,01 kcal’den az'), findsOneWidget);
+        expect(_resultLabel('Protein: 0,01 g’den az'), findsOneWidget);
+        expect(_resultLabel('Toplam karbonhidrat: 0,01 g'), findsOneWidget);
+        expect(_resultLabel('Yağ: 0 g'), findsOneWidget);
+      },
+    );
+  });
+}
+
+Json _threeFoods(Json extraFood) =>
+    _catalog()..['foods'] = [_asure(), _baklava(), extraFood];
+
+void _integrationRegressionTests() {
+  group('7.8 birleşik Flutter regresyonu', () {
+    testWidgets('hibrit yaprak sarma önerisinden 200 g besin sonucuna', (
+      tester,
+    ) async {
+      const foodId = 'yaprak_sarma';
+      const profileId = 'yaprak_sarma_rice_meatless';
+      const profileName = 'Zeytinyağlı pirinçli yaprak sarma (etsiz)';
+      const limitations = 'Etli yaprak sarmaya uygulanmaz.';
+      final source = _source()
+        ..['source_record_id'] = '58161510'
+        ..['fndds_food_code'] = '58161510'
+        ..['fdc_id'] = 2709064
+        ..['source_url'] =
+            'https://fdc.nal.usda.gov/food-details/2709064/nutrients'
+        ..['original_food_description'] = 'Grape leaves stuffed with rice';
+      final reference = <String, Object?>{
+        ..._reference(),
+        'energy_kcal': 168,
+        'protein_g': 2.28,
+        'carbs_total_g': 13.88,
+        'fat_g': 11.95,
+        'fiber_g': 3.1,
+      };
+      final profile = _profile()
+        ..['profile_id'] = profileId
+        ..['name_tr'] = profileName
+        ..['name_en'] = 'Meatless grape leaf rolls with rice and olive oil'
+        ..['preparation'] =
+            'Asma yaprağı, pirinç, zeytinyağı, soğan ve maydanozla hazırlanan etsiz sarma.'
+        ..['limitations'] = limitations
+        ..['source'] = source
+        ..['nutrients'] = reference;
+      final food = _baklava()
+        ..['food_id'] = foodId
+        ..['model_class'] = foodId
+        ..['name_tr'] = 'Yaprak Sarma'
+        ..['name_en'] = 'Stuffed grape leaves'
+        ..['profiles'] = [profile];
+      final api = _Api(
+        analysisReply: () async => _json(
+          _predicted(
+            source: 'hybrid',
+            foodName: foodId,
+            displayName: 'Yaprak Sarma',
+            top3: [
+              {
+                'rank': 1,
+                'class_name': foodId,
+                'display_name': 'Yaprak Sarma',
+                'confidence': 0.93,
+              },
+            ],
+          ),
+        ),
+        catalogReply: () async => _json(_threeFoods(food)),
+        calculationReply: (request) async => _json(
+          _calculated(request)
+            ..['food_id'] = foodId
+            ..['food_name_tr'] = 'Yaprak Sarma'
+            ..['food_name_en'] = food['name_en']
+            ..['profile_name_tr'] = profileName
+            ..['profile_name_en'] = profile['name_en']
+            ..['preparation'] = profile['preparation']
+            ..['limitations'] = limitations
+            ..['source'] = source
+            ..['reference_nutrients'] = reference
+            ..['nutrients'] = {
+              ...reference,
+              'energy_kcal': 336,
+              'protein_g': 4.56,
+              'carbs_total_g': 27.76,
+              'fat_g': 23.9,
+              'fiber_g': 6.2,
+            },
+        ),
+      );
+      await _open(tester, api, _Picker());
+      await _choosePhoto(tester);
+      await _analyze(tester);
+      expect(_label('Yapay zekâ tahmini'), findsOneWidget);
+      expect(_label('Model puanı: %93,00'), findsOneWidget);
+      expect(_label('İlk üç tahmin'), findsOneWidget);
+      expect(api.catalogCalls, 0);
+      await _tap(tester, _label(_suggestions));
+      await _tap(tester, _food(foodId));
+      expect(_label(_approved), findsNothing);
+      await _tap(tester, _label(_confirm));
+      await _selectProfile(tester, profileName);
+      await _enterPortion(tester, '200');
+      await _tap(tester, _approval);
+      expect(api.calculationRequests, isEmpty);
+      await _calculate(tester);
+      expect(api.calculationRequests.single, {
+        'profile_id': profileId,
+        'portion_g': 200,
+        'confirmed': true,
+      });
+      for (final label in [
+        'Porsiyon: 200 g',
+        'Enerji: 336 kcal',
+        'Protein: 4,56 g',
+        'Toplam karbonhidrat: 27,76 g',
+        'Yağ: 23,9 g',
+        'Lif: 6,2 g',
+        'Kullanılabilir karbonhidrat: Veri yok',
+      ]) {
+        expect(_resultLabel(label), findsOneWidget);
+      }
+      await _tap(tester, _resultLabel('100 g referans değerleri'));
+      expect(_resultLabel('Enerji: 168 kcal'), findsOneWidget);
+      expect(_resultLabel('Toplam karbonhidrat: 13,88 g'), findsOneWidget);
+      await _tap(tester, _resultLabel('Kaynak ve tarif bilgileri'));
+      expect(_resultLabel('FNDDS kodu: 58161510'), findsOneWidget);
+      expect(_resultLabel('Sınırlamalar: $limitations'), findsOneWidget);
+      await _enterPortion(tester, '201');
+      expect(_resultCard, findsNothing);
+      expect(_calculateButton(tester).onPressed, isNull);
+    });
+
+    testWidgets(
+      'fotoğrafsız beyaz pirinç akışında 50 g ve 100 g değerleri ayrıdır',
+      (tester) async {
+        const foodId = 'pirinc_pilavi';
+        const profileId = 'pirinc_pilavi_white_rice_butter';
+        const profileName = 'Tereyağı eklenmiş sade beyaz pirinç';
+        const limitations =
+            'Şehriyeli, et sulu veya farklı miktarda yağ içeren pilavların genel karşılığı değildir.';
+        final source = _source()
+          ..['source_record_id'] = '56205004'
+          ..['fndds_food_code'] = '56205004'
+          ..['fdc_id'] = null
+          ..['source_url'] =
+              'https://www.ars.usda.gov/ARSUserFiles/80400530/apps/'
+              '2021-2023%20FNDDS%20At%20A%20Glance%20-%20FNDDS%20Nutrient%20Values.xlsx'
+          ..['original_food_description'] =
+              'Rice, white, cooked, made with butter';
+        final reference = <String, Object?>{
+          ..._reference(),
+          'energy_kcal': 147,
+          'protein_g': 2.62,
+          'carbs_total_g': 27.2,
+          'fat_g': 2.61,
+          'fiber_g': 0.4,
+        };
+        final profile = _profile()
+          ..['profile_id'] = profileId
+          ..['name_tr'] = profileName
+          ..['name_en'] = 'Plain white rice with butter'
+          ..['match_scope'] = 'specific_variant'
+          ..['preparation'] =
+              'Pişmiş beyaz pirince tuzlu tereyağı ve tuz eklenir.'
+          ..['limitations'] = limitations
+          ..['source'] = source
+          ..['nutrients'] = reference;
+        final food = _baklava()
+          ..['food_id'] = foodId
+          ..['model_class'] = foodId
+          ..['name_tr'] = 'Pirinç Pilavı'
+          ..['name_en'] = 'Rice pilaf'
+          ..['profiles'] = [profile];
+        final api = _Api(
+          catalogReply: () async => _json(_threeFoods(food)),
+          calculationReply: (request) async => _json(
+            _calculated(request)
+              ..['food_id'] = foodId
+              ..['food_name_tr'] = 'Pirinç Pilavı'
+              ..['food_name_en'] = food['name_en']
+              ..['profile_name_tr'] = profileName
+              ..['profile_name_en'] = profile['name_en']
+              ..['match_scope'] = 'specific_variant'
+              ..['preparation'] = profile['preparation']
+              ..['limitations'] = limitations
+              ..['source'] = source
+              ..['reference_nutrients'] = reference
+              ..['nutrients'] = {
+                ...reference,
+                'energy_kcal': 73.5,
+                'protein_g': 1.31,
+                'carbs_total_g': 13.6,
+                'fat_g': 1.305,
+                'fiber_g': 0.2,
+              },
+          ),
+        );
+        await _open(tester, api, _Picker());
+        await _manualSelect(tester, foodId);
+        await _selectProfile(tester, profileName);
+        await _enterPortion(tester, '50');
+        await _tap(tester, _approval);
+        await _calculate(tester);
+        expect(api.analysisCalls, 0);
+        expect(api.calculationRequests.single, {
+          'profile_id': profileId,
+          'portion_g': 50,
+          'confirmed': true,
+        });
+        for (final label in [
+          'Enerji: 73,5 kcal',
+          'Protein: 1,31 g',
+          'Toplam karbonhidrat: 13,6 g',
+          'Yağ: 1,31 g',
+          'Lif: 0,2 g',
+          'Kullanılabilir karbonhidrat: Veri yok',
+        ]) {
+          expect(_resultLabel(label), findsOneWidget);
+        }
+        await _tap(tester, _resultLabel('100 g referans değerleri'));
+        expect(_resultLabel('Enerji: 147 kcal'), findsOneWidget);
+        expect(_resultLabel('Yağ: 2,61 g'), findsOneWidget);
+        await _tap(tester, _resultLabel('Kaynak ve tarif bilgileri'));
+        expect(
+          _resultLabel('Belirli bir hazırlanış veya tarif türüne ait profil'),
+          findsOneWidget,
+        );
+        expect(_resultLabel('Sınırlamalar: $limitations'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'bekleyen katalog fotoğraf analizini engellemez ve sekmede yinelenmez',
+      (tester) async {
+        final catalog = Completer<http.Response>();
+        final api = _Api(catalogReply: () => catalog.future);
+        await _open(tester, api, _Picker());
+        await _tap(tester, _label(_manual), settle: false);
+        expect(_label(_loading), findsOneWidget);
+        await _tab(tester, 'Profil');
+        expect(
+          _label('Profil ve tercihler ekranı sonraki aşamada hazırlanacak.'),
+          findsOneWidget,
+        );
+        final analysisTab = find.descendant(
+          of: find.byType(NavigationBar),
+          matching: _label('Analiz'),
+        );
+        await _tap(tester, analysisTab, settle: false);
+        expect(_label(_loading), findsOneWidget);
+        await _tap(tester, _label('Galeriden Fotoğraf Seç'), settle: false);
+        await _analyze(tester);
+        expect(_label('Model tahmini: Baklava'), findsOneWidget);
+        expect(api.analysisCalls, 1);
+        expect(api.catalogCalls, 1);
+        catalog.complete(
+          _json({
+            'detail': {
+              'code': 'nutrition_catalog_unavailable',
+              'message': 'internal',
+            },
+          }, 500),
+        );
+        await tester.pumpAndSettle();
+        expect(_label('Model tahmini: Baklava'), findsOneWidget);
+        await _tap(tester, _label(_manual));
+        expect(
+          _label('Besin kataloğuna şu anda erişilemiyor.'),
+          findsOneWidget,
+        );
+        expect(api.catalogCalls, 2);
+      },
+    );
+
+    testWidgets(
+      'bekleyen besin hesabı sırasında sohbet başarı ve hatası bağımsızdır',
+      (tester) async {
+        final pending = Completer<http.Response>();
+        final api = _Api(calculationReply: (_) => pending.future);
+        final chatRequests = <Json>[];
+        await http.runWithClient(
+          () async {
+            await _open(tester, api, _Picker());
+            await _approveDraft(tester, grams: '150');
+            await _calculate(tester, settle: false);
+            await _tab(tester, 'Sohbet');
+            await tester.enterText(find.byType(TextField), 'Merhaba');
+            await tester.pump();
+            await _tap(tester, find.byTooltip('Mesaj gönder'));
+            expect(_label('Mock sohbet yanıtı'), findsOneWidget);
+            await tester.enterText(find.byType(TextField), 'İkinci soru');
+            await tester.pump();
+            await _tap(tester, find.byTooltip('Mesaj gönder'));
+            expect(find.textContaining('Mesaj gönderilemedi.'), findsOneWidget);
+            expect(_label('İkinci soru'), findsOneWidget);
+            expect(chatRequests, [
+              {'message': 'Merhaba', 'history': <Object>[]},
+              {
+                'message': 'İkinci soru',
+                'history': [
+                  {'role': 'user', 'content': 'Merhaba'},
+                  {'role': 'assistant', 'content': 'Mock sohbet yanıtı'},
+                ],
+              },
+            ]);
+            final analysisTab = find.descendant(
+              of: find.byType(NavigationBar),
+              matching: _label('Analiz'),
+            );
+            await _tap(tester, analysisTab, settle: false);
+            expect(_label(_calcLoading), findsOneWidget);
+            expect(_portionInput(tester), '150');
+            expect(_approvalWidget(tester).value, isTrue);
+            pending.complete(
+              _json(_calculated(api.calculationRequests.single)),
+            );
+            await tester.pumpAndSettle();
+            expect(_resultLabel('Enerji: 660 kcal'), findsOneWidget);
+            await _tab(tester, 'Ana Sayfa');
+            await _tab(tester, 'Analiz');
+            expect(_resultCard, findsOneWidget);
+            expect(api.catalogCalls, 1);
+            expect(api.calculationRequests, hasLength(1));
+          },
+          () => MockClient((request) async {
+            expect(request.method, 'POST');
+            expect(request.url.path, '/api/chat/send');
+            chatRequests.add(
+              jsonDecode(utf8.decode(request.bodyBytes)) as Json,
+            );
+            return chatRequests.length == 1
+                ? _json({'reply': 'Mock sohbet yanıtı'})
+                : _json({'detail': 'Mock failure'}, 500);
+          }),
+        );
+      },
+    );
+
+    testWidgets(
+      'desteklenmeyen uzantı ve 10 MB üstü fotoğraf istemcide engellenir',
+      (tester) async {
+        final api = _Api();
+        await _open(tester, api, _Picker(name: 'test.txt'));
+        await _choosePhoto(tester);
+        await _analyze(tester);
+        expect(
+          _label('JPG, PNG veya WebP fotoğraf seçmelisin.'),
+          findsOneWidget,
+        );
+
+        await tester.pumpWidget(
+          _app(api, _Picker(sizeBytes: 10 * 1024 * 1024 + 1)),
+        );
+        await _choosePhoto(tester);
+        await _analyze(tester);
+        expect(_label('Fotoğraf 10 MB sınırını aşıyor.'), findsOneWidget);
+        expect(api.analysisCalls, 0);
+        expect(api.catalogCalls, 0);
+      },
+    );
+  });
+}
