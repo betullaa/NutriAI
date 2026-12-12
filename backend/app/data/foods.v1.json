@@ -1,0 +1,493 @@
+{
+  "schema_version": "1.0.0",
+  "catalog_version": "1.0.0",
+  "reference_basis_g": 100,
+  "nutrient_definitions": {
+    "energy_kcal": {
+      "unit": "kcal",
+      "name_tr": "Enerji",
+      "source_name": "Energy (kcal)",
+      "fdc_nutrient_id": 1008
+    },
+    "protein_g": {
+      "unit": "g",
+      "name_tr": "Protein",
+      "source_name": "Protein (g)",
+      "fdc_nutrient_id": 1003
+    },
+    "carbs_total_g": {
+      "unit": "g",
+      "name_tr": "Toplam karbonhidrat",
+      "source_name": "Carbohydrate (g)",
+      "fdc_nutrient_id": 1005,
+      "definition_tr": "Farktan hesaplanır ve diyet lifini kapsar."
+    },
+    "carbs_available_g": {
+      "unit": "g",
+      "name_tr": "Kullanılabilir karbonhidrat",
+      "source_name": null,
+      "fdc_nutrient_id": null
+    },
+    "fat_g": {
+      "unit": "g",
+      "name_tr": "Toplam yağ",
+      "source_name": "Total Fat (g)",
+      "fdc_nutrient_id": 1004
+    },
+    "fiber_g": {
+      "unit": "g",
+      "name_tr": "Toplam diyet lifi",
+      "source_name": "Fiber, total dietary (g)",
+      "fdc_nutrient_id": 1079
+    }
+  },
+  "sources": {
+    "usda_fndds_2021_2023": {
+      "source_release": "FNDDS 2021–2023 At A Glance (2024-10)",
+      "license": "CC0-1.0",
+      "attribution": "U.S. Department of Agriculture, Agricultural Research Service. 2024. USDA Food and Nutrient Database for Dietary Studies 2021–2023.",
+      "method": "published_survey_composition"
+    }
+  },
+  "foods": [
+    {
+      "food_id": "asure",
+      "model_class": "asure",
+      "name_tr": "Aşure",
+      "name_en": "Ashure",
+      "aliases": [
+        "Noah's pudding"
+      ],
+      "nutrition_available": false,
+      "profiles": []
+    },
+    {
+      "food_id": "baklava",
+      "model_class": "baklava",
+      "name_tr": "Baklava",
+      "name_en": "Baklava",
+      "aliases": [],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "baklava_usda_mixed_nuts",
+          "name_tr": "Karışık kuruyemişli baklava (USDA referansı)",
+          "name_en": "Mixed-nut baklava (USDA reference)",
+          "preparation": "Yufka, tereyağı, şerbet, badem, ceviz ve Antep fıstığı ile hazırlanan baklava.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "general_reference",
+          "requires_user_confirmation": true,
+          "limitations": "Kaynakta Kadayif ek açıklaması bulunur. Profil belirli bir yöresel baklava çeşidini temsil etmez.",
+          "nutrients": {
+            "energy_kcal": 440,
+            "protein_g": 6.58,
+            "carbs_total_g": 37.55,
+            "carbs_available_g": null,
+            "fat_g": 29.34,
+            "fiber_g": 2.5
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "53441110",
+            "fndds_food_code": "53441110",
+            "fdc_id": 2708044,
+            "original_food_description": "Baklava",
+            "source_url": "https://fdc.nal.usda.gov/food-details/2708044/nutrients",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "biber_dolmasi",
+      "model_class": "biber_dolmasi",
+      "name_tr": "Biber Dolması",
+      "name_en": "Stuffed bell peppers",
+      "aliases": [],
+      "nutrition_available": false,
+      "profiles": []
+    },
+    {
+      "food_id": "borek",
+      "model_class": "borek",
+      "name_tr": "Börek",
+      "name_en": "Börek pastry",
+      "aliases": [],
+      "nutrition_available": false,
+      "profiles": []
+    },
+    {
+      "food_id": "cig_kofte",
+      "model_class": "cig_kofte",
+      "name_tr": "Çiğ Köfte",
+      "name_en": "Çiğ köfte",
+      "aliases": [],
+      "nutrition_available": false,
+      "profiles": []
+    },
+    {
+      "food_id": "enginar",
+      "model_class": "enginar",
+      "name_tr": "Enginar",
+      "name_en": "Artichoke",
+      "aliases": [],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "enginar_plain_boiled",
+          "name_tr": "Sade haşlanmış enginar",
+          "name_en": "Plain boiled artichoke",
+          "preparation": "Tuzsuz haşlanmış ve süzülmüş enginar.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Zeytinyağlı ve garnitürlü enginar yemeğini temsil etmez.",
+          "nutrients": {
+            "energy_kcal": 53,
+            "protein_g": 2.89,
+            "carbs_total_g": 11.95,
+            "carbs_available_g": null,
+            "fat_g": 0.34,
+            "fiber_g": 5.7
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "75100750",
+            "fndds_food_code": "75100750",
+            "fdc_id": null,
+            "original_food_description": "Artichoke",
+            "source_url": "https://www.ars.usda.gov/ARSUserFiles/80400530/apps/2021-2023%20FNDDS%20At%20A%20Glance%20-%20FNDDS%20Nutrient%20Values.xlsx",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "et_sote",
+      "model_class": "et_sote",
+      "name_tr": "Et Sote",
+      "name_en": "Sautéed meat",
+      "aliases": [],
+      "nutrition_available": false,
+      "profiles": []
+    },
+    {
+      "food_id": "gozleme",
+      "model_class": "gozleme",
+      "name_tr": "Gözleme",
+      "name_en": "Gözleme flatbread",
+      "aliases": [],
+      "nutrition_available": false,
+      "profiles": []
+    },
+    {
+      "food_id": "hamsi",
+      "model_class": "hamsi",
+      "name_tr": "Hamsi",
+      "name_en": "Anchovy",
+      "aliases": [],
+      "nutrition_available": false,
+      "profiles": []
+    },
+    {
+      "food_id": "hunkar_begendi",
+      "model_class": "hunkar_begendi",
+      "name_tr": "Hünkâr Beğendi",
+      "name_en": "Sultan's delight",
+      "aliases": [
+        "Hünkar Beğendi"
+      ],
+      "nutrition_available": false,
+      "profiles": []
+    },
+    {
+      "food_id": "icli_kofte",
+      "model_class": "icli_kofte",
+      "name_tr": "İçli Köfte",
+      "name_en": "Stuffed bulgur croquettes",
+      "aliases": [],
+      "nutrition_available": false,
+      "profiles": []
+    },
+    {
+      "food_id": "ispanak",
+      "model_class": "ispanak",
+      "name_tr": "Ispanak",
+      "name_en": "Spinach",
+      "aliases": [],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "ispanak_plain_cooked_oil",
+          "name_tr": "Yağla pişirilmiş sade ıspanak",
+          "name_en": "Plain spinach cooked with oil",
+          "preparation": "Taze ıspanak, türü belirtilmemiş bitkisel yağ ve tuzla pişirilir.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Pirinçli, soğanlı veya kıymalı ıspanak yemeğine uygulanmaz.",
+          "nutrients": {
+            "energy_kcal": 63,
+            "protein_g": 3.31,
+            "carbs_total_g": 3.01,
+            "carbs_available_g": null,
+            "fat_g": 4.1,
+            "fiber_g": 1.8
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "72125217",
+            "fndds_food_code": "72125217",
+            "fdc_id": null,
+            "original_food_description": "Spinach, fresh, cooked with oil",
+            "source_url": "https://www.ars.usda.gov/ARSUserFiles/80400530/apps/2021-2023%20FNDDS%20At%20A%20Glance%20-%20FNDDS%20Nutrient%20Values.xlsx",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "izmir_kofte",
+      "model_class": "izmir_kofte",
+      "name_tr": "İzmir Köfte",
+      "name_en": "İzmir-style meatballs",
+      "aliases": [],
+      "nutrition_available": false,
+      "profiles": []
+    },
+    {
+      "food_id": "karniyarik",
+      "model_class": "karniyarik",
+      "name_tr": "Karnıyarık",
+      "name_en": "Karnıyarık stuffed eggplant",
+      "aliases": [],
+      "nutrition_available": false,
+      "profiles": []
+    },
+    {
+      "food_id": "kebap",
+      "model_class": "kebap",
+      "name_tr": "Kebap",
+      "name_en": "Kebab",
+      "aliases": [],
+      "nutrition_available": false,
+      "profiles": []
+    },
+    {
+      "food_id": "kisir",
+      "model_class": "kisir",
+      "name_tr": "Kısır",
+      "name_en": "Kısır bulgur salad",
+      "aliases": [],
+      "nutrition_available": false,
+      "profiles": []
+    },
+    {
+      "food_id": "kuru_fasulye",
+      "model_class": "kuru_fasulye",
+      "name_tr": "Kuru Fasulye",
+      "name_en": "Dried white beans",
+      "aliases": [],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "kuru_fasulye_white_beans_fat_added",
+          "name_tr": "Yağ eklenmiş sade kuru beyaz fasulye",
+          "name_en": "Plain dried white beans cooked with added fat",
+          "preparation": "Kuru beyaz fasulye haşlanır, bitkisel yağ ve tuz eklenir.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Salçalı veya etli sulu kuru fasulye yemeğini temsil etmez.",
+          "nutrients": {
+            "energy_kcal": 188,
+            "protein_g": 9.04,
+            "carbs_total_g": 23.32,
+            "carbs_available_g": null,
+            "fat_g": 6.83,
+            "fiber_g": 5.9
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "41101110",
+            "fndds_food_code": "41101110",
+            "fdc_id": null,
+            "original_food_description": "White beans, from dried, fat added",
+            "source_url": "https://www.ars.usda.gov/ARSUserFiles/80400530/apps/2021-2023%20FNDDS%20At%20A%20Glance%20-%20FNDDS%20Nutrient%20Values.xlsx",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "lahmacun",
+      "model_class": "lahmacun",
+      "name_tr": "Lahmacun",
+      "name_en": "Lahmacun flatbread",
+      "aliases": [],
+      "nutrition_available": false,
+      "profiles": []
+    },
+    {
+      "food_id": "lokum",
+      "model_class": "lokum",
+      "name_tr": "Lokum",
+      "name_en": "Turkish delight",
+      "aliases": [],
+      "nutrition_available": false,
+      "profiles": []
+    },
+    {
+      "food_id": "manti",
+      "model_class": "manti",
+      "name_tr": "Mantı",
+      "name_en": "Turkish dumplings",
+      "aliases": [],
+      "nutrition_available": false,
+      "profiles": []
+    },
+    {
+      "food_id": "mucver",
+      "model_class": "mucver",
+      "name_tr": "Mücver",
+      "name_en": "Zucchini fritters",
+      "aliases": [],
+      "nutrition_available": false,
+      "profiles": []
+    },
+    {
+      "food_id": "pirinc_pilavi",
+      "model_class": "pirinc_pilavi",
+      "name_tr": "Pirinç Pilavı",
+      "name_en": "Rice pilaf",
+      "aliases": [],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "pirinc_pilavi_white_rice_butter",
+          "name_tr": "Tereyağı eklenmiş sade beyaz pirinç",
+          "name_en": "Plain white rice with butter",
+          "preparation": "Pişmiş beyaz pirince tuzlu tereyağı ve tuz eklenir.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Şehriyeli, et sulu veya farklı miktarda yağ içeren pilavların genel karşılığı değildir.",
+          "nutrients": {
+            "energy_kcal": 147,
+            "protein_g": 2.62,
+            "carbs_total_g": 27.2,
+            "carbs_available_g": null,
+            "fat_g": 2.61,
+            "fiber_g": 0.4
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "56205004",
+            "fndds_food_code": "56205004",
+            "fdc_id": null,
+            "original_food_description": "Rice, white, cooked, made with butter",
+            "source_url": "https://www.ars.usda.gov/ARSUserFiles/80400530/apps/2021-2023%20FNDDS%20At%20A%20Glance%20-%20FNDDS%20Nutrient%20Values.xlsx",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "simit",
+      "model_class": "simit",
+      "name_tr": "Simit",
+      "name_en": "Sesame bread ring",
+      "aliases": [],
+      "nutrition_available": false,
+      "profiles": []
+    },
+    {
+      "food_id": "taze_fasulye",
+      "model_class": "taze_fasulye",
+      "name_tr": "Taze Fasulye",
+      "name_en": "Green beans",
+      "aliases": [],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "taze_fasulye_plain_cooked_oil",
+          "name_tr": "Yağla pişirilmiş sade taze fasulye",
+          "name_en": "Plain green beans cooked with oil",
+          "preparation": "Taze yeşil fasulye, türü belirtilmemiş bitkisel yağ ve tuzla pişirilir.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Domatesli, soğanlı veya etli taze fasulye yemeğini temsil etmez.",
+          "nutrients": {
+            "energy_kcal": 68,
+            "protein_g": 1.99,
+            "carbs_total_g": 7.47,
+            "carbs_available_g": null,
+            "fat_g": 3.31,
+            "fiber_g": 3
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "75205044",
+            "fndds_food_code": "75205044",
+            "fdc_id": null,
+            "original_food_description": "Green beans, fresh, cooked with oil",
+            "source_url": "https://www.ars.usda.gov/ARSUserFiles/80400530/apps/2021-2023%20FNDDS%20At%20A%20Glance%20-%20FNDDS%20Nutrient%20Values.xlsx",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "yaprak_sarma",
+      "model_class": "yaprak_sarma",
+      "name_tr": "Yaprak Sarma",
+      "name_en": "Stuffed grape leaves",
+      "aliases": [],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "yaprak_sarma_rice_meatless",
+          "name_tr": "Zeytinyağlı pirinçli yaprak sarma (etsiz)",
+          "name_en": "Meatless grape leaf rolls with rice and olive oil",
+          "preparation": "Asma yaprağı, pirinç, zeytinyağı, soğan ve maydanozla hazırlanan etsiz sarma.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "general_reference",
+          "requires_user_confirmation": true,
+          "limitations": "Etli yaprak sarmaya uygulanmaz.",
+          "nutrients": {
+            "energy_kcal": 168,
+            "protein_g": 2.28,
+            "carbs_total_g": 13.88,
+            "carbs_available_g": null,
+            "fat_g": 11.95,
+            "fiber_g": 3.1
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "58161510",
+            "fndds_food_code": "58161510",
+            "fdc_id": 2709064,
+            "original_food_description": "Grape leaves stuffed with rice",
+            "source_url": "https://fdc.nal.usda.gov/food-details/2709064/nutrients",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    }
+  ]
+}

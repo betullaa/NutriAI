@@ -1,10 +1,21 @@
 import logging
+from typing import Literal
 
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
+from fastapi.exceptions import RequestValidationError
+from fastapi.routing import APIRoute
 from starlette.concurrency import run_in_threadpool
 
 from app.config import settings
-from app.models.schemas import FoodAnalysisResponse
+from app.models.schemas import (
+    FoodAnalysisResponse,
+    NutritionCalculationRequest,
+    NutritionCalculationResponse,
+    NutritionCatalogResponse,
+    NutritionErrorResponse,
+    NutritionServiceErrorDetail,
+    NutritionValidationIssue,
+)
 from app.services.food_classifier import FoodClassifierError
 from app.services.food_recognition import recognize_food
 from app.services.hybrid_food_analyzer import (
@@ -15,12 +26,127 @@ from app.services.hybrid_food_analyzer import (
     analyze_food_ollama_only,
     validate_mobilenet_output,
 )
-from app.services.nutrition import get_nutrition_info
+from app.services.nutrition import (
+    FoodNotFoundError,
+    InvalidPortionError,
+    NutritionCatalogError,
+    ProfileNotFoundError,
+    calculate_nutrition,
+    get_nutrition_info,
+    list_foods,
+    load_catalog,
+)
 from app.utils.image_processing import validate_and_process_image
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+
+class NutritionValidationRoute(APIRoute):
+    def get_route_handler(self):
+        handler = super().get_route_handler()
+
+        async def handle(request: Request):
+            try:
+                return await handler(request)
+            except RequestValidationError as exc:
+                # Ham girdi NaN veya Infinity içerirse JSON hata yanıtına eklenemez.
+                detail = [
+                    {key: error[key] for key in ("loc", "msg", "type")}
+                    for error in exc.errors()
+                ]
+                raise HTTPException(status_code=422, detail=detail) from exc
+
+        return handle
+
+
+nutrition_router = APIRouter(route_class=NutritionValidationRoute)
+
+CATALOG_UNAVAILABLE_RESPONSE = {
+    "model": NutritionErrorResponse[NutritionServiceErrorDetail[Literal["nutrition_catalog_unavailable"]]],
+    "description": "Yerel besin kataloğu okunamadı veya doğrulanamadı.",
+}
+
+
+def _catalog_unavailable() -> HTTPException:
+    logger.error("Yerel besin kataloğu okunamadı veya doğrulanamadı.", exc_info=True)
+    return HTTPException(
+        status_code=500,
+        detail={"code": "nutrition_catalog_unavailable", "message": "Besin kataloğuna erişilemiyor."},
+    )
+
+
+@nutrition_router.get(
+    "/catalog",
+    response_model=NutritionCatalogResponse,
+    responses={500: CATALOG_UNAVAILABLE_RESPONSE},
+)
+def get_nutrition_catalog():
+    try:
+        catalog = load_catalog()
+        foods = list_foods()
+    except NutritionCatalogError as exc:
+        raise _catalog_unavailable() from exc
+    for food in foods:
+        for profile in food["profiles"]:
+            source = profile["source"]
+            profile["source"] = {**catalog["sources"][source["source_id"]], **source}
+    return {**catalog, "foods": foods}
+
+
+@nutrition_router.post(
+    "/nutrition/calculate",
+    response_model=NutritionCalculationResponse,
+    responses={
+        400: {
+            "model": NutritionErrorResponse[str],
+            "description": (
+                "İstek gövdesi ayrıştırılamadı. JSON tamsayı ayrıştırma sınırının "
+                "aşılması bu kapsamdadır."
+            ),
+        },
+        404: {
+            "model": NutritionErrorResponse[
+                NutritionServiceErrorDetail[Literal["profile_not_found", "food_not_found"]]
+            ],
+            "description": "Besin profili veya yemek bulunamadı.",
+        },
+        422: {
+            "model": NutritionErrorResponse[
+                list[NutritionValidationIssue] | NutritionServiceErrorDetail[Literal["invalid_portion"]]
+            ],
+            "description": (
+                "İstek doğrulanamadı veya porsiyon gramajı geçersiz. "
+                "JSON sözdizimi hataları doğrulama listesi olarak dönebilir."
+            ),
+        },
+        500: CATALOG_UNAVAILABLE_RESPONSE,
+    },
+)
+def calculate_food_nutrition(body: NutritionCalculationRequest):
+    try:
+        return calculate_nutrition(body.profile_id, body.portion_g)
+    except ProfileNotFoundError as exc:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "profile_not_found", "message": "Besin profili bulunamadı."},
+        ) from exc
+    except FoodNotFoundError as exc:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "food_not_found", "message": "Yemek bulunamadı."},
+        ) from exc
+    except InvalidPortionError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "invalid_portion", "message": "Porsiyon gramajı geçersiz."},
+        ) from exc
+    except NutritionCatalogError as exc:
+        raise _catalog_unavailable() from exc
+
+
+router.include_router(nutrition_router)
 
 # İzin verilen dosya türleri ve maksimum boyut
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/webp"}
