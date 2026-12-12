@@ -105,18 +105,18 @@ async def analyze_food(request: Request, image: UploadFile = File(...)):
         logger.error("Geçersiz food_analysis_mode değeri: %r", mode)
         return _config_error_response()
 
-    try:
-        calibration = HybridCalibrationConfig(
-            ood_energy_threshold=settings.hybrid_ood_energy_threshold
-        )
-    except ValueError as cfg_err:
-        logger.error("Geçersiz hybrid_ood_energy_threshold ayarı: %s", cfg_err)
-        return _config_error_response()
-
     classifier = getattr(request.app.state, "food_classifier", None)
 
     # Mod A: Sıralı Hibrit Karar Motoru (varsayılan)
     if mode == "hybrid":
+        try:
+            calibration = HybridCalibrationConfig(
+                ood_energy_threshold=settings.hybrid_ood_energy_threshold,
+                policy=settings.hybrid_policy,
+            )
+        except ValueError as cfg_err:
+            logger.error("Geçersiz hibrit politika yapılandırması: %s", cfg_err)
+            return _config_error_response()
         return await analyze_food_hybrid(
             result.processed_data,
             classifier,

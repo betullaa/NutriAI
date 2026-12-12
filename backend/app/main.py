@@ -7,8 +7,35 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.routers import food, chat
 from app.services.food_classifier import FoodClassifierService, FoodClassifierError
+from app.services.hybrid_food_analyzer import HybridCalibrationConfig
+from app.services.raw90_rules import ENERGY_THRESHOLD, MIN_RAW_MSP
 
 logger = logging.getLogger(__name__)
+diagnostics_logger = logging.getLogger("uvicorn.error.nutriai")
+
+
+def _log_analysis_settings() -> None:
+    mode = settings.food_analysis_mode
+    policy = None
+    msp = energy = None
+    if mode == "hybrid":
+        try:
+            calibration = HybridCalibrationConfig(
+                ood_energy_threshold=settings.hybrid_ood_energy_threshold,
+                policy=settings.hybrid_policy,
+            )
+        except ValueError:
+            diagnostics_logger.warning("Analiz yapılandırması: geçersiz hibrit politika yapılandırması.")
+            return
+        policy = calibration.policy
+        if policy == "raw_90":
+            msp, energy = MIN_RAW_MSP, ENERGY_THRESHOLD
+        else:
+            energy = calibration.ood_energy_threshold
+    diagnostics_logger.info(
+        "Analiz yapılandırması: mode=%s hybrid_policy=%s raw_msp_threshold=%s energy_threshold=%s",
+        mode, policy, msp, energy,
+    )
 
 
 @asynccontextmanager
@@ -18,6 +45,7 @@ async def lifespan(app: FastAPI):
     Sunucu başlarken 25 sınıflı MobileNetV3 modelini belleğe bir kez yükler.
     Sunucu kapanırken varsa GPU önbelleğini temizler.
     """
+    _log_analysis_settings()
     logger.info("NutriAI başlatılıyor: 25 sınıflı FoodClassifierService yükleniyor...")
     try:
         classifier_service = FoodClassifierService()
@@ -27,12 +55,9 @@ async def lifespan(app: FastAPI):
             classifier_service.device,
             classifier_service.num_classes,
         )
-    except Exception as exc:
+    except Exception:
         logger.error(
-            "FoodClassifierService başlatılırken hata oluştu: %s. "
-            "Uygulama çalışmaya devam edecek ancak model servisi fallback modunda olacaktır.",
-            exc,
-            exc_info=True,
+            "FoodClassifierService başlatılamadı. Uygulama geri dönüş modunda çalışacak."
         )
         app.state.food_classifier = None
 
@@ -43,8 +68,8 @@ async def lifespan(app: FastAPI):
     if classifier is not None and hasattr(classifier, "cleanup"):
         try:
             classifier.cleanup()
-        except Exception as cleanup_exc:
-            logger.warning("Model kaynakları temizlenirken uyarı: %s", cleanup_exc)
+        except Exception:
+            logger.warning("Model kaynakları temizlenemedi.")
 
 
 app = FastAPI(

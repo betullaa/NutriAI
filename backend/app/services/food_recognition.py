@@ -212,7 +212,7 @@ async def recognize_food(
         return _fallback(f"Ollama HTTP hatası: {status_code}")
 
     except Exception:
-        logger.exception("Yemek tanıma sırasında beklenmeyen hata.")
+        logger.error("Yemek tanıma sırasında beklenmeyen hata.")
         return _fallback(
             "Yemek tanıma sırasında beklenmeyen bir hata oluştu."
         )

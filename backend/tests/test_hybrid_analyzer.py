@@ -853,7 +853,7 @@ def test_sensitive_service_error_messages_never_leak_to_api_response(
 ):
     """
     Sahte servis hata mesajlarındaki dahili dosya yolları, traceback, port/URL ve
-    hassas teknik bilgiler API yanıtına sızmaz; sunucu loglarında uyarı olarak kalır.
+    hassas teknik bilgiler yanıtta ve logda gizlenir.
     """
 
     async def fake_error_recognize(data: bytes) -> dict:
@@ -882,7 +882,8 @@ def test_sensitive_service_error_messages_never_leak_to_api_response(
     assert "C:\\" not in resp.message
     assert "http://" not in resp.message
     assert "11434" not in resp.message
-    assert any(forbidden_fragment in rec.getMessage() for rec in caplog.records)
+    assert forbidden_fragment not in caplog.text
+    assert "onaylanmamış bir hata ayrıntısı" in caplog.text
 
 
 def test_contradictory_mobilenet_display_name_is_blocked_in_hybrid_flow():

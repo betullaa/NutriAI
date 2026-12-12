@@ -4,6 +4,8 @@ from typing import Literal, Optional
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.services.raw90_rules import HybridPolicy
+
 FoodAnalysisMode = Literal["hybrid", "mobilenet_only", "ollama_only"]
 
 
@@ -25,9 +27,9 @@ class Settings(BaseSettings):
     # - 'ollama_only': Yalnızca yerel Ollama VLM (kontrollü karşılaştırma).
     food_analysis_mode: FoodAnalysisMode = "hybrid"
 
-    # OOD LogSumExp enerji eşiği kancası (Aşama 4 kalibrasyonuna kadar varsayılan None).
-    # Üretimde keyfi eşik kullanılmaz; tanımlandığında sonlu bir reel sayı olmalıdır
-    # (matematiksel olarak negatif LogSumExp değerleri de geçerlidir).
+    hybrid_policy: HybridPolicy = "raw_90"
+
+    # İsteğe bağlı eski OOD kancası. Yalnızca HYBRID_POLICY=legacy ile kullanılır.
     hybrid_ood_energy_threshold: Optional[float] = Field(
         default=None,
         allow_inf_nan=False,

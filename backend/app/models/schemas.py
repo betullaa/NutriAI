@@ -62,7 +62,7 @@ class FoodAnalysisResponse(BaseModel):
     )
     energy_score: Optional[float] = Field(
         default=None,
-        description="LogSumExp Enerji Skoru (T=1). OOD ve belirsizlik analizi içindir; henüz otomatik reddetme eşiği uygulanmamaktadır."
+        description="Ham logitlerin LogSumExp enerji skoru (T=1). Hibrit model kararında kullanılabilir."
     )
     top3_predictions: list[TopPrediction] = Field(
         default_factory=list,

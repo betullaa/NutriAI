@@ -10,8 +10,8 @@ Tasarım İlkeleri:
      normalizasyonu ve sınıf eşleştirme fonksiyonlarıdır.
    - `reconcile_predictions`: Ağ, GPU, model veya dosya sistemine dokunmayan
      saf (pure) karar fonksiyonudur.
-   - `analyze_food_with_mode`: Çalışma moduna göre sıralı model çağrılarını ve
-     besin servisi entegrasyonunu yönetir.
+   - `analyze_food_hybrid`: Sıralı model çağrılarını ve besin servisi
+     entegrasyonunu yönetir.
 2. Sıralı Model Çağrısı (İstek İçi):
    - Hibrit modda geçerli görsel başına en fazla 1 Ollama isteği yapılır.
    - Ollama `not_food`, `uncertain` veya `error` döndürürse MobileNet hiç
@@ -26,17 +26,13 @@ Tasarım İlkeleri:
    - S5 (Çalışma zamanı MobileNet hatası): `classifier` yüklü ve hibrit doğrulama
      beklenirken çıkarım sırasında istisna veya bozuk model çıktısı oluşursa,
      hatayı sessizce gizlememek için `status="error"`, `source=None` döner.
-4. OOD Kalibrasyon Kancası:
-   - `ood_energy_threshold` varsayılan olarak `None`'dır; kalibrasyon tamamlanana
-     kadar keyfi bir eşik uygulanmaz ve 25 sınıf dışı model çelişkileri güvenli
-     biçimde `status="uncertain"` döndürür (S9a).
-   - Yalnızca açıkça sonlu bir eşik yapılandırıldığında `energy_score < eşik`
-     koşuluyla açık küme tahmini etkinleşir (S9b). Bu kancanın varlığı gerçek
-     veri kümesi kalibrasyonunun tamamlandığı anlamına gelmez.
+4. Karar Politikaları:
+   - `raw_90`: Dondurulmuş 4D.1 eşikleri ve 4C.2-v1 etiket kuralları.
+   - `legacy`: S6–S9b davranışı ve isteğe bağlı OOD enerji eşiği.
 """
 
 from collections.abc import Callable, Coroutine
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import Enum
 import logging
 import math
@@ -52,10 +48,12 @@ from app.services.food_classifier import (
     EXPECTED_25_CLASSES,
     FoodClassifierError,
 )
-from app.services.food_recognition import recognize_food
+from app.services.food_recognition import MAX_FOOD_NAME_LENGTH, _INVALID_NAMES, recognize_food
 from app.services.nutrition import get_nutrition_info
+from app.services import raw90_rules
 
 logger = logging.getLogger(__name__)
+diagnostics_logger = logging.getLogger("uvicorn.error.nutriai")
 
 VALID_ANALYSIS_MODES = frozenset({"hybrid", "mobilenet_only", "ollama_only"})
 EXPECTED_25_SET = frozenset(EXPECTED_25_CLASSES)
@@ -367,15 +365,20 @@ def match_ollama_to_25_classes(
 @dataclass(frozen=True)
 class HybridCalibrationConfig:
     """
-    Gelecekteki Aşama 4 OOD kalibrasyonu için yapılandırma kancası.
+    Hibrit politika seçimi ve eski politika için isteğe bağlı enerji eşiği.
 
     ood_energy_threshold varsayılan olarak None'dır. Tanımlandığında sonlu bir
     reel sayı olmalıdır (negatif LogSumExp değerleri matematiksel olarak geçerlidir).
     """
 
     ood_energy_threshold: Optional[float] = None
+    policy: raw90_rules.HybridPolicy = "legacy"
 
     def __post_init__(self) -> None:
+        if self.policy not in ("raw_90", "legacy"):
+            raise ValueError("Geçersiz hibrit karar politikası.")
+        if self.policy == "raw_90" and self.ood_energy_threshold is not None:
+            raise ValueError("raw_90 sabit eşik kullanır; özel enerji eşiği legacy politikası içindir.")
         val = self.ood_energy_threshold
         if val is None:
             return
@@ -546,6 +549,7 @@ class HybridDecision:
     top3_predictions: list[TopPrediction]
     message: str
     should_fetch_nutrition: bool
+    branch: str | None = None
 
 
 def reconcile_predictions(
@@ -561,13 +565,30 @@ def reconcile_predictions(
     """
     cfg = calibration or HybridCalibrationConfig()
     clean_ollama_name = ollama_food_name.strip()
+    if cfg.policy == "raw_90":
+        return _reconcile_raw90(clean_ollama_name, mobilenet_output)
     match = match_ollama_to_25_classes(
         clean_ollama_name,
         mobilenet_output.predicted_class,
     )
+    decision = _reconcile_match(clean_ollama_name, mobilenet_output, match.kind, cfg.ood_energy_threshold)
+    branches = {
+        LabelMatchKind.EXACT_SAME_CLASS: "S6_agreement",
+        LabelMatchKind.EXACT_DIFFERENT_CLASS: "S7_disagreement",
+        LabelMatchKind.AMBIGUOUS_OR_GENERIC: "S8_generic",
+        LabelMatchKind.UNLISTED_FOOD_LABEL: "S9b_open_set" if decision.status == "predicted" else "S9a_unlisted",
+    }
+    return replace(decision, branch=branches[match.kind])
 
+
+def _reconcile_match(
+    clean_ollama_name: str,
+    mobilenet_output: ValidatedMobileNetOutput,
+    kind: LabelMatchKind,
+    threshold: float | None,
+) -> HybridDecision:
     # S6 — Tam Sınıf Uzlaşması (EXACT_SAME_CLASS)
-    if match.kind == LabelMatchKind.EXACT_SAME_CLASS:
+    if kind == LabelMatchKind.EXACT_SAME_CLASS:
         conf = mobilenet_output.confidence
         return HybridDecision(
             status="predicted",
@@ -589,7 +610,7 @@ def reconcile_predictions(
         )
 
     # S7 — 25 Sınıf İçi Model Çelişkisi (EXACT_DIFFERENT_CLASS)
-    if match.kind == LabelMatchKind.EXACT_DIFFERENT_CLASS:
+    if kind == LabelMatchKind.EXACT_DIFFERENT_CLASS:
         return HybridDecision(
             status="uncertain",
             source="hybrid",
@@ -609,7 +630,7 @@ def reconcile_predictions(
         )
 
     # S8 — Genel veya Belirsiz Yemek İfadesi (AMBIGUOUS_OR_GENERIC)
-    if match.kind == LabelMatchKind.AMBIGUOUS_OR_GENERIC:
+    if kind == LabelMatchKind.AMBIGUOUS_OR_GENERIC:
         return HybridDecision(
             status="uncertain",
             source="hybrid",
@@ -629,7 +650,6 @@ def reconcile_predictions(
         )
 
     # S9a / S9b — 25 Sınıf Sözlüğünde Bulunmayan Yemek Adı (UNLISTED_FOOD_LABEL)
-    threshold = cfg.ood_energy_threshold
     if threshold is not None and mobilenet_output.energy_score < threshold:
         # S9b: Açıkça yapılandırılmış OOD eşiğinin altında enerji skoru.
         # İlgisiz MobileNet Softmax puanı ve top3 listesi kesinlikle aktarılmaz.
@@ -671,6 +691,59 @@ def reconcile_predictions(
         ),
         should_fetch_nutrition=False,
     )
+
+
+_RAW90_INVALID_TERMS = frozenset(map(normalize_food_label, _INVALID_NAMES))
+_LOGGABLE_LABELS = (
+    ALIAS_TO_25_CLASS.keys() | AMBIGUOUS_GENERIC_SET | raw90_rules.EXTRA_ALIASES.keys()
+    | raw90_rules.AMBIGUOUS_TERMS | raw90_rules.GENERIC_TERMS | raw90_rules.OUTSIDE_TERMS
+)
+
+
+def _raw90_match(name: str) -> tuple[str, str | None]:
+    normalized = normalize_food_label(name)
+    if (not 0 < len(name) <= MAX_FOOD_NAME_LENGTH or normalized in _RAW90_INVALID_TERMS
+            or any(unicodedata.category(char).startswith("C") for char in name)):
+        return "invalid", None
+    tokens = set(normalized.split())
+    if tokens & raw90_rules.ALTERNATIVES or " ya da " in f" {normalized} ":
+        return "ambiguous", None
+    if any(separator in name for separator in _MULTI_ITEM_SEPARATORS) or tokens & raw90_rules.LIST_TOKENS:
+        return "multiple", None
+    if normalized in raw90_rules.AMBIGUOUS_TERMS:
+        return "ambiguous", None
+    if normalized in raw90_rules.GENERIC_TERMS:
+        return "generic", None
+    label = raw90_rules.EXTRA_ALIASES.get(normalized) or ALIAS_TO_25_CLASS.get(normalized)
+    if label is not None:
+        return "matched", label
+    return ("outside" if normalized in raw90_rules.OUTSIDE_TERMS else "unmapped"), None
+
+
+def _reconcile_raw90(name: str, mobile: ValidatedMobileNetOutput) -> HybridDecision:
+    category, label = _raw90_match(name)
+    kinds = LabelMatchKind
+    if label == mobile.predicted_class:
+        return replace(_reconcile_match(name, mobile, kinds.EXACT_SAME_CLASS, None), branch="agreement")
+    if label is not None:
+        return replace(_reconcile_match(name, mobile, kinds.EXACT_DIFFERENT_CLASS, None), branch="disagreement")
+    if category == "invalid":
+        return replace(_ollama_result_to_decision({"status": "error"}), branch="invalid_label")
+    if category == "outside":
+        decision = _reconcile_match(name, mobile, kinds.UNLISTED_FOOD_LABEL, raw90_rules.ENERGY_THRESHOLD)
+        return replace(decision, branch="outside_below_energy" if decision.status == "predicted" else "outside")
+    if (category == "unmapped" and mobile.energy_score >= raw90_rules.ENERGY_THRESHOLD
+            and mobile.confidence >= raw90_rules.MIN_RAW_MSP):
+        return replace(
+            _reconcile_match(name, mobile, kinds.EXACT_SAME_CLASS, None),
+            branch="mobile_supported_by_scores",
+            message=(
+                "Ollama yemek algıladı ancak adı doğrulanamadı. Yerel MobileNet modelinin "
+                "tahmini sunulmuştur. Gösterilen ham Softmax puanı kesin doğruluk garantisi değildir."
+            ),
+        )
+    kind = kinds.UNLISTED_FOOD_LABEL if category == "unmapped" else kinds.AMBIGUOUS_OR_GENERIC
+    return replace(_reconcile_match(name, mobile, kind, None), branch=category)
 
 
 def _decision_to_response(
@@ -757,11 +830,10 @@ def _sanitize_non_error_message(
     raw_message: Any,
     *,
     fallback: str,
-    context_status: str,
 ) -> str:
     """
     Hata dışı Ollama mesajlarını doğrular; teknik veya hassas bilgi tespit edilirse
-    ayrıntıyı sunucu loguna kaydedip kullanıcı dostu varsayılan mesajı döndürür.
+    kullanıcı dostu varsayılan mesajı döndürür.
     """
     if not isinstance(raw_message, str):
         return fallback
@@ -769,12 +841,7 @@ def _sanitize_non_error_message(
     if not cleaned:
         return fallback
     if _contains_sensitive_or_invalid_text(cleaned):
-        logger.warning(
-            "Görsel analiz yanıt mesajında hassas/teknik içerik engellendi "
-            "(status=%r): %s",
-            context_status,
-            cleaned,
-        )
+        logger.warning("Görsel analiz yanıt mesajında hassas/teknik içerik engellendi.")
         return fallback
     return cleaned
 
@@ -794,18 +861,14 @@ def _sanitize_error_message(raw_message: Any, *, rec_status: Any) -> str:
         return cleaned
 
     if cleaned or rec_status != "error":
-        logger.warning(
-            "Görsel analiz servisi hata ayrıntısı (status=%r): %s",
-            rec_status,
-            raw_message,
-        )
+        logger.warning("Görsel analiz servisinden onaylanmamış bir hata ayrıntısı alındı.")
     return _GENERIC_SERVICE_ERROR_MESSAGE
 
 
 def _ollama_result_to_decision(recognition: Any) -> HybridDecision:
     """
     Tekil Ollama sonucunu (S1, S2, S3, S4) güvenli biçimde HybridDecision'a çevirir.
-    Teknik hata ayrıntıları API yanıtına sızdırılmaz; yalnızca sunucu loglarına yazılır.
+    Yalnızca onaylı hata mesajları kullanıcıya iletilir.
     """
     if not isinstance(recognition, dict):
         logger.warning(
@@ -835,10 +898,7 @@ def _ollama_result_to_decision(recognition: Any) -> HybridDecision:
         if not clean_name or _contains_sensitive_or_invalid_text(
             clean_name, max_len=100
         ):
-            logger.warning(
-                "Görsel analiz servisinden geçersiz food_name alındı: %r",
-                raw_name,
-            )
+            logger.warning("Görsel analiz servisinden geçersiz food_name alındı.")
             return HybridDecision(
                 status="error",
                 source=None,
@@ -865,7 +925,6 @@ def _ollama_result_to_decision(recognition: Any) -> HybridDecision:
             message=_sanitize_non_error_message(
                 raw_message,
                 fallback=_DEFAULT_OLLAMA_PREDICTED_MESSAGE,
-                context_status="predicted",
             ),
             should_fetch_nutrition=True,
         )
@@ -884,7 +943,6 @@ def _ollama_result_to_decision(recognition: Any) -> HybridDecision:
             message=_sanitize_non_error_message(
                 raw_message,
                 fallback=_DEFAULT_NOT_FOOD_MESSAGE,
-                context_status="not_food",
             ),
             should_fetch_nutrition=False,
         )
@@ -903,7 +961,6 @@ def _ollama_result_to_decision(recognition: Any) -> HybridDecision:
             message=_sanitize_non_error_message(
                 raw_message,
                 fallback=_DEFAULT_UNCERTAIN_MESSAGE,
-                context_status="uncertain",
             ),
             should_fetch_nutrition=False,
         )
@@ -946,11 +1003,27 @@ async def analyze_food_hybrid(
     """
     cfg = calibration or HybridCalibrationConfig()
 
+    def respond(
+        decision: HybridDecision, branch: str | None, label: str | None = None,
+        mobile: ValidatedMobileNetOutput | None = None,
+    ) -> FoodAnalysisResponse:
+        if diagnostics_logger.isEnabledFor(logging.DEBUG):
+            normalized = normalize_food_label(label) if label is not None else None
+            safe_label = normalized if normalized is None or normalized in _LOGGABLE_LABELS else "[redacted]"
+            diagnostics_logger.debug(
+                "Hibrit karar: policy=%s ollama_label=%r mobilenet_top1=%s raw_msp=%s "
+                "energy_score=%s branch=%s status=%s",
+                cfg.policy, safe_label, mobile.predicted_class if mobile else None,
+                mobile.confidence if mobile else None, mobile.energy_score if mobile else None,
+                branch, decision.status,
+            )
+        return _decision_to_response(decision, nutrition_fn)
+
     try:
         recognition = await recognize_fn(processed_image_bytes)
     except Exception:
-        logger.exception("Hibrit analizde Ollama çağrısı sırasında beklenmeyen hata.")
-        return _decision_to_response(
+        logger.error("Hibrit analizde Ollama çağrısı sırasında beklenmeyen hata.")
+        return respond(
             HybridDecision(
                 status="error",
                 source=None,
@@ -967,14 +1040,14 @@ async def analyze_food_hybrid(
                 ),
                 should_fetch_nutrition=False,
             ),
-            nutrition_fn,
+            "ollama_error",
         )
 
     ollama_decision = _ollama_result_to_decision(recognition)
 
     # S1 (not_food), S2 (uncertain), S3 (error): MobileNet çalıştırılmaz.
     if ollama_decision.status != "predicted":
-        return _decision_to_response(ollama_decision, nutrition_fn)
+        return respond(ollama_decision, f"ollama_{ollama_decision.status}")
 
     # S4: MobileNet başlangıçta yüklenmemişse (lifespan fallback durumu),
     # eldeki tekil Ollama tahmini ikinci bir istek atılmadan kullanılır.
@@ -983,7 +1056,7 @@ async def analyze_food_hybrid(
             "FoodClassifierService mevcut değil; hibrit akış S4 tekil Ollama "
             "fallback sonucu ile tamamlanıyor."
         )
-        return _decision_to_response(ollama_decision, nutrition_fn)
+        return respond(ollama_decision, "ollama_fallback", ollama_decision.food_name)
 
     # S5..S9b: MobileNet yüklü — sıralı olarak threadpool üzerinde çalıştır.
     # Not: S4'ten farklı olarak burada classifier aktif bir bileşendir; çalışma
@@ -994,9 +1067,9 @@ async def analyze_food_hybrid(
             classifier.predict, processed_image_bytes
         )
         validated_mn = validate_mobilenet_output(raw_prediction)
-    except (FoodClassifierError, InvalidModelOutputError) as err:
-        logger.warning("Hibrit analizde MobileNet çıkarım/doğrulama hatası: %s", err)
-        return _decision_to_response(
+    except (FoodClassifierError, InvalidModelOutputError):
+        logger.warning("Hibrit analizde MobileNet çıkarım/doğrulama hatası.")
+        return respond(
             HybridDecision(
                 status="error",
                 source=None,
@@ -1013,11 +1086,11 @@ async def analyze_food_hybrid(
                 ),
                 should_fetch_nutrition=False,
             ),
-            nutrition_fn,
+            "mobile_error", ollama_decision.food_name,
         )
     except Exception:
-        logger.exception("Hibrit analizde MobileNet beklenmeyen çalışma zamanı hatası.")
-        return _decision_to_response(
+        logger.error("Hibrit analizde MobileNet beklenmeyen çalışma zamanı hatası.")
+        return respond(
             HybridDecision(
                 status="error",
                 source=None,
@@ -1034,7 +1107,7 @@ async def analyze_food_hybrid(
                 ),
                 should_fetch_nutrition=False,
             ),
-            nutrition_fn,
+            "mobile_error", ollama_decision.food_name,
         )
 
     final_decision = reconcile_predictions(
@@ -1042,7 +1115,7 @@ async def analyze_food_hybrid(
         validated_mn,
         calibration=cfg,
     )
-    return _decision_to_response(final_decision, nutrition_fn)
+    return respond(final_decision, final_decision.branch, ollama_decision.food_name, validated_mn)
 
 
 async def analyze_food_ollama_only(
@@ -1058,7 +1131,7 @@ async def analyze_food_ollama_only(
     try:
         recognition = await recognize_fn(processed_image_bytes)
     except Exception:
-        logger.exception("ollama_only analiz çağrısı sırasında beklenmeyen hata.")
+        logger.error("ollama_only analiz çağrısı sırasında beklenmeyen hata.")
         return _decision_to_response(
             HybridDecision(
                 status="error",

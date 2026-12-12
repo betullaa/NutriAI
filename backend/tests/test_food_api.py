@@ -643,6 +643,7 @@ def test_hybrid_mode_uncalibrated_disagreements_return_uncertain(
     - Sınıf dışı yemek ('Peperonci Pizzası' — S9a)
     durumlarının tamamında uncertain döner ve besin servisi çağrılmaz.
     """
+    monkeypatch.setattr(food_router_module.settings, "hybrid_policy", "legacy")
     fake_classifier = _FakeMobileNetClassifier()
     monkeypatch.setattr(main_module, "FoodClassifierService", lambda: fake_classifier)
 
@@ -692,6 +693,7 @@ def test_hybrid_mode_calibrated_ood_hook_below_equal_and_above(monkeypatch):
     - energy < eşik ise S9b açık küme tahmini döner (ilgisiz puan/top3 aktarılmaz, besin 1 kez çağrılır).
     - energy == eşik ve energy > eşik ise uncertain döner ve besin çağrılmaz.
     """
+    monkeypatch.setattr(food_router_module.settings, "hybrid_policy", "legacy")
     borek_payload = {
         "predicted_class": "borek",
         "display_name": "Börek",
@@ -795,6 +797,102 @@ def test_hybrid_mode_calibrated_ood_hook_below_equal_and_above(monkeypatch):
     assert d3["status"] == "uncertain"
     assert d3["source"] == "hybrid"
     assert nutrition_calls == []
+
+
+@pytest.mark.parametrize(("ollama_status", "name", "msp", "energy", "expected", "source", "label"), [
+    ("predicted", "Stuffed Vine Leaves", 0.86, 4.0000, "predicted", "hybrid", "yaprak_sarma"),
+    ("predicted", "Patlıcanlı yemek", 0.9, 4.6396, "predicted", "hybrid", "yaprak_sarma"),
+    ("predicted", "Patlıcanlı yemek", 0.8999, 4.6396, "uncertain", "hybrid", None),
+    ("predicted", "Pepperoni Pizza", 0.92, 4.6395, "predicted", "hybrid", "Pepperoni Pizza"),
+    ("predicted", "Pepperoni Pizza", 0.92, 4.6396, "uncertain", "hybrid", None),
+    ("predicted", "Baklava ve Simit", 0.99, 9.0, "uncertain", "hybrid", None),
+    ("predicted", "Biber Dolması", 0.99, 9.0, "uncertain", "hybrid", None),
+    ("predicted", "unknown", 0.99, 9.0, "error", None, None),
+    ("not_food", "", 0.99, 9.0, "not_food", "ollama", None),
+    ("uncertain", "", 0.99, 9.0, "uncertain", "ollama", None),
+    ("error", "", 0.99, 9.0, "error", None, None),
+])
+def test_default_raw90_api_contract(monkeypatch, ollama_status, name, msp, energy, expected, source, label):
+    assert food_router_module.settings.hybrid_policy == "raw_90"
+    payload = _FakeMobileNetClassifier().predict(b"fixture")
+    payload.update(confidence=msp, energy_score=energy)
+    payload["top3_predictions"][0]["confidence"] = msp
+    model = _ConfigurableClassifier(payload=payload)
+    monkeypatch.setattr(main_module, "FoodClassifierService", lambda: model)
+    nutrition_calls = []
+
+    async def recognize(_image):
+        return {"status": ollama_status, "food_name": name}
+
+    monkeypatch.setattr(food_router_module, "recognize_food", recognize)
+    monkeypatch.setattr(food_router_module, "get_nutrition_info", lambda name: nutrition_calls.append(name) or {})
+    with TestClient(app) as client:
+        response = client.post("/api/food/analyze", files={"image": ("dish.jpg", create_simple_jpeg(), "image/jpeg")})
+    assert response.status_code == 200
+    result = response.json()
+    assert (result["status"], result["source"]) == (expected, source)
+    assert "branch" not in result
+    assert nutrition_calls == ([label] if label else [])
+    assert all(result[key] is None for key in ("calories", "protein", "carbs", "fat", "fiber"))
+    assert len(model.calls) == (1 if ollama_status == "predicted" else 0)
+    if label:
+        assert result["food_name"] == label
+    measured = label == "yaprak_sarma"
+    assert result["confidence_measured"] is measured
+    assert result["confidence"] == (msp if measured else 0.0)
+    assert len(result["top3_predictions"]) == (3 if measured else 0)
+
+
+@pytest.mark.parametrize(("mode", "policy", "legacy_threshold", "expected"), [
+    ("hybrid", "raw_90", None, "hybrid_policy=raw_90 raw_msp_threshold=0.9 energy_threshold=4.639540178681511"),
+    ("hybrid", "legacy", 2.5, "hybrid_policy=legacy raw_msp_threshold=None energy_threshold=2.5"),
+    ("hybrid", "legacy", None, "hybrid_policy=legacy raw_msp_threshold=None energy_threshold=None"),
+    ("ollama_only", "raw_90", None, "hybrid_policy=None raw_msp_threshold=None energy_threshold=None"),
+])
+def test_lifespan_logs_effective_analysis_configuration(monkeypatch, caplog, mode, policy, legacy_threshold, expected):
+    monkeypatch.setattr(main_module.settings, "food_analysis_mode", mode)
+    monkeypatch.setattr(main_module.settings, "hybrid_policy", policy)
+    monkeypatch.setattr(main_module.settings, "hybrid_ood_energy_threshold", legacy_threshold)
+    with caplog.at_level("INFO", logger="uvicorn.error.nutriai"), TestClient(app):
+        pass
+    assert f"mode={mode} {expected}" in caplog.text
+
+
+@pytest.mark.parametrize(("status", "name", "safe_label", "top1", "branch", "result"), [
+    ("predicted", "Stuffed_Grape Leaves", "'stuffed grape leaves'", "yaprak_sarma", "agreement", "predicted"),
+    ("predicted", "adjacentcredentialvalue", "'[redacted]'", "yaprak_sarma", "mobile_supported_by_scores", "predicted"),
+    ("predicted", "C:/Users/Personal/photo.jpg", "None", "None", "ollama_error", "error"),
+    ("not_food", "", "None", "None", "ollama_not_food", "not_food"),
+])
+def test_hybrid_debug_diagnostics_use_only_safe_fields(monkeypatch, caplog, status, name, safe_label,
+                                                top1, branch, result):
+    monkeypatch.setattr(food_router_module.settings, "food_analysis_mode", "hybrid")
+    monkeypatch.setattr(food_router_module.settings, "hybrid_policy", "raw_90")
+    monkeypatch.setattr(food_router_module.settings, "hybrid_ood_energy_threshold", None)
+    monkeypatch.setattr(main_module, "FoodClassifierService", _FakeMobileNetClassifier)
+
+    async def recognize(_image):
+        return {"status": status, "food_name": name, "message": "Authorization: Bearer private-secret",
+                "image_base64": "SENSITIVEBASE64"}
+
+    monkeypatch.setattr(food_router_module, "recognize_food", recognize)
+    with TestClient(app) as client:
+        with caplog.at_level("INFO", logger="uvicorn.error.nutriai"):
+            client.post("/api/food/analyze", files={"image": ("private-filename.jpg", create_simple_jpeg())})
+        assert "Hibrit karar:" not in caplog.text
+        with caplog.at_level("DEBUG", logger="uvicorn.error.nutriai"):
+            response = client.post("/api/food/analyze", files={"image": ("private-filename.jpg", create_simple_jpeg())})
+    assert response.status_code == 200
+    assert response.json()["status"] == result
+    assert "branch" not in response.json()
+    records = [rec.getMessage() for rec in caplog.records if rec.getMessage().startswith("Hibrit karar:")]
+    assert len(records) == 1
+    text = records[0]
+    assert f"policy=raw_90 ollama_label={safe_label} mobilenet_top1={top1}" in text
+    assert f"branch={branch} status={result}" in text
+    assert ("raw_msp=None energy_score=None" if top1 == "None" else "raw_msp=0.9991 energy_score=9.7402") in text
+    for secret in ("private-secret", "SENSITIVEBASE64", "private-filename", "C:/Users", "adjacentcredentialvalue"):
+        assert secret not in caplog.text
 
 
 def test_hybrid_mode_mobilenet_runtime_or_corrupt_output_returns_s5_error(monkeypatch):
@@ -962,7 +1060,7 @@ def test_food_analyze_endpoint_sanitizes_sensitive_service_error_details(
 ):
     """
     /api/food/analyze uç noktasında sahte servis hata mesajındaki dahili yol,
-    traceback ve bağlantı/port bilgileri JSON yanıtına sızmaz; sunucu loguna yazılır.
+    traceback ve bağlantı/port bilgileri yanıtta ve logda gizlenir.
     """
     monkeypatch.setattr(main_module, "FoodClassifierService", lambda: None)
     leaked_raw = (
@@ -996,4 +1094,5 @@ def test_food_analyze_endpoint_sanitizes_sensitive_service_error_details(
     assert "C:\\" not in data["message"]
     assert "127.0.0.1" not in data["message"]
     assert "11434" not in data["message"]
-    assert any("127.0.0.1:11434" in rec.getMessage() for rec in caplog.records)
+    assert "127.0.0.1:11434" not in caplog.text
+    assert "onaylanmamış bir hata ayrıntısı" in caplog.text

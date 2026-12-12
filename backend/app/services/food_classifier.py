@@ -143,9 +143,8 @@ class FoodClassifierService:
             self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
         logger.info(
-            "FoodClassifierService başlatılıyor (Cihaz: %s, Model: %s)",
+            "FoodClassifierService başlatılıyor (Cihaz: %s)",
             self.device,
-            self.checkpoint_path,
         )
 
         # 2. Ön İşleme Pipeline'ı (Eğitim doğrulama dönüşümleriyle birebir aynı)
