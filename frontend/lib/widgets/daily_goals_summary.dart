@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../app/theme.dart';
 import '../models/daily_nutrition_goals.dart';
+import 'design_components.dart';
 
 String dailyGoalLabel(DailyNutrient nutrient) => switch (nutrient) {
   DailyNutrient.energy => 'Enerji (kcal)',
@@ -14,34 +16,74 @@ String formatDailyGoal(double value) =>
     value.toString().replaceFirst(RegExp(r'\.0$'), '').replaceAll('.', ',');
 
 class DailyGoalsSummary extends StatelessWidget {
-  const DailyGoalsSummary({super.key, required this.goals, this.description});
+  const DailyGoalsSummary({
+    super.key,
+    required this.goals,
+    this.description,
+    this.onEdit,
+    this.compact = false,
+  });
 
   final DailyNutritionGoals goals;
   final String? description;
+  final VoidCallback? onEdit;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) => Card(
     child: Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(NutriSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
+          NutriSectionHeading(
             'Günlük beslenme hedefleri',
-            style: Theme.of(context).textTheme.titleMedium,
+            description: description,
           ),
-          if (description case final text?) Text(text),
-          const SizedBox(height: 8),
-          for (final nutrient in DailyNutrient.values)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Text(
-                '${dailyGoalLabel(nutrient)}: ${_valueText(nutrient)}',
+          const SizedBox(height: NutriSpacing.sm),
+          if (compact)
+            _buildCompactValues(context)
+          else
+            for (final nutrient in DailyNutrient.values) _value(nutrient),
+          if (onEdit case final edit?)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: edit,
+                child: const Text('Hedefleri düzenle'),
               ),
             ),
         ],
       ),
     ),
+  );
+
+  Widget _buildCompactValues(BuildContext context) {
+    if (DailyNutrient.values.every(
+      (nutrient) => goals.activeValue(nutrient) == null,
+    )) {
+      return const Text('Henüz günlük hedef belirlenmedi.');
+    }
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth >= 540 * scale
+            ? (constraints.maxWidth - NutriSpacing.md) / 2
+            : constraints.maxWidth;
+        return Wrap(
+          spacing: NutriSpacing.md,
+          children: [
+            for (final nutrient in DailyNutrient.values)
+              SizedBox(width: width, child: _value(nutrient)),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _value(DailyNutrient nutrient) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: NutriSpacing.xs),
+    child: Text('${dailyGoalLabel(nutrient)}: ${_valueText(nutrient)}'),
   );
 
   String _valueText(DailyNutrient nutrient) {

@@ -4,8 +4,10 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
+import 'package:nutri_ai/app/theme.dart';
 import 'package:nutri_ai/main.dart';
 import 'package:nutri_ai/models/meal_entry.dart';
+import 'package:nutri_ai/screens/home_overview.dart';
 import 'package:nutri_ai/services/local_user_profile_repository.dart';
 import 'package:nutri_ai/services/meal_repository.dart';
 import 'package:nutri_ai/widgets/daily_goals_summary.dart';
@@ -41,17 +43,19 @@ final class _Meals implements MealRepository {
 }
 
 final class _ProfileSlot implements UserProfileRecordStore {
-  _ProfileSlot(this.withProfile);
+  _ProfileSlot(this.withProfile, this.displayName, this.energyGoal);
 
   final bool withProfile;
+  final String displayName;
+  final num energyGoal;
 
   @override
   Future<String?> read() async => withProfile
       ? jsonEncode({
           'profile_id': 'synthetic-profile',
           'schema_version': 2,
-          'display_name': 'Örnek',
-          'daily_goals': {'energy_kcal': 1800},
+          'display_name': displayName,
+          'daily_goals': {'energy_kcal': energyGoal},
         })
       : null;
 
@@ -72,6 +76,9 @@ Future<void> _open(
   _Meals meals,
   DateTime Function() now, {
   bool withProfile = false,
+  String displayName = 'Örnek',
+  double textScale = 1,
+  num energyGoal = 1800,
 }) async {
   final client = MockClient(
     (request) async => fail('Beklenmeyen HTTP isteği.'),
@@ -79,11 +86,18 @@ Future<void> _open(
   addTearDown(client.close);
   await tester.pumpWidget(
     MaterialApp(
+      theme: NutriTheme.lightTheme,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      ),
       home: NutriHomeScreen(
         mealRepository: meals,
         now: now,
         profileRepository: LocalUserProfileRepository.withStore(
-          _ProfileSlot(withProfile),
+          _ProfileSlot(withProfile, displayName, energyGoal),
         ),
         httpClient: client,
       ),
@@ -92,6 +106,143 @@ Future<void> _open(
 }
 
 void main() {
+  testWidgets(
+    'wide home aligns full-width cards and navigation and routes all shortcuts',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1100, 850);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final meals = _Meals()..entries.add(intakeMeal('one'));
+      await _open(
+        tester,
+        meals,
+        () => DateTime(2026, 12, 21, 13),
+        withProfile: true,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Merhaba, Örnek! 👋'), findsOneWidget);
+      final intake = find.byType(DailyIntakeCard);
+      final goals = find.byType(DailyGoalsSummary);
+      final navigation = find.byType(NavigationBar);
+      final analyze = find.text('Yemek Analiz Et');
+      final chat = find.text('AI Asistan');
+      expect(tester.getSize(intake).width, 768);
+      expect(tester.getSize(goals).width, 768);
+      expect(tester.getSize(navigation).width, 768);
+      expect(tester.getTopLeft(goals).dx, tester.getTopLeft(intake).dx);
+      expect(tester.getTopLeft(navigation).dx, tester.getTopLeft(intake).dx);
+      expect(
+        tester.getTopLeft(goals).dy,
+        greaterThan(tester.getBottomLeft(intake).dy),
+      );
+      expect(
+        tester.getTopLeft(chat).dx,
+        greaterThan(tester.getTopLeft(analyze).dx),
+      );
+      expect(
+        tester.getTopLeft(goals).dy,
+        greaterThan(tester.getTopLeft(chat).dy),
+      );
+      expect(find.text('Protein (g): Belirlenmedi'), findsOneWidget);
+
+      Future<void> tap(Finder target) async {
+        await tester.ensureVisible(target);
+        await tester.pump();
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> home() => tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Ana Sayfa'),
+        ),
+      );
+
+      await tap(find.text('Yemek Analiz Et'));
+      expect(find.text('Manuel yemek seç'), findsOneWidget);
+      await home();
+      await tap(find.text('AI Asistan'));
+      expect(find.byTooltip('Mesaj gönder'), findsOneWidget);
+      await home();
+      await tap(
+        find.descendant(
+          of: find.byType(HomeOverview),
+          matching: find.byTooltip('Profil'),
+        ),
+      );
+      expect(find.text('Düzenle'), findsOneWidget);
+      await home();
+      await tap(find.text('Hedefleri düzenle'));
+      expect(find.text('Düzenle'), findsOneWidget);
+      await home();
+      await tap(find.text('Beslenme geçmişi'));
+      expect(find.text('Tüm öğünler'), findsOneWidget);
+      expect(find.text('Baklava'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(_intake('Enerji: 660,13 kcal'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'home shows one empty goal message and no artificial meal totals',
+    (tester) async {
+      await _open(
+        tester,
+        _Meals(),
+        () => DateTime(2026, 12, 21, 13),
+        withProfile: true,
+        energyGoal: 0,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Henüz günlük hedef belirlenmedi.'), findsOneWidget);
+      expect(find.text('Hedefleri düzenle'), findsOneWidget);
+      expect(find.textContaining('Belirlenmedi'), findsNothing);
+      expect(_intake('Öğün kaydedilmedi'), findsOneWidget);
+      expect(_intake('Beslenme geçmişi'), findsOneWidget);
+      expect(_intake('Enerji: 0 kcal'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    '320 px at 2x text scale stacks the home content and wraps a long name',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 720);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final name = 'ÇağrıÖğünŞule' * 3;
+      final meals = _Meals()..entries.add(intakeMeal('one'));
+      await _open(
+        tester,
+        meals,
+        () => DateTime(2026, 12, 21, 13),
+        withProfile: true,
+        displayName: name,
+        textScale: 2,
+      );
+      await tester.pumpAndSettle();
+      final greeting = find.text('Merhaba, $name! 👋');
+      final intake = find.byType(DailyIntakeCard);
+      final analyze = find.widgetWithText(FilledButton, 'Yemek Analiz Et');
+      final chat = find.text('AI Asistan');
+      final goals = find.byType(DailyGoalsSummary);
+      double y(Finder finder) => tester.getTopLeft(finder).dy;
+      expect(y(greeting), lessThan(y(intake)));
+      expect(y(intake), lessThan(y(analyze)));
+      expect(y(analyze), lessThan(y(chat)));
+      expect(y(chat), lessThan(y(goals)));
+      expect(
+        y(_intake('Protein: 1,23 g')),
+        lessThan(y(_intake('Toplam karbonhidrat: 5,13 g'))),
+      );
+      expect(find.byType(NavigationDestination), findsNWidgets(4));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets(
     'profileless home shows loading, a distinct empty day and saved values',
     (tester) async {

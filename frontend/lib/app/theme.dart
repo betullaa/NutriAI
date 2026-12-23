@@ -8,9 +8,9 @@
 // Renk paleti:
 //   Primary (Ana Mor)    : #7C3AED
 //   Primary Dark         : #5B21B6
-//   Secondary (Lavanta)  : #A78BFA
+//   Secondary (Sarı)     : #FACC15
 //   Surface Variant      : #EDE9FE
-//   Background           : #FAFAFA
+//   Background           : #F9F7FF
 //
 // Kullanım:
 //   import 'package:nutri_ai/app/theme.dart';
@@ -32,9 +32,11 @@ class NutriColors {
   static const Color primaryDark = Color(0xFF5B21B6);
   static const Color primaryLight = Color(0xFFA78BFA);
   static const Color primarySurface = Color(0xFFEDE9FE);
+  static const Color accent = Color(0xFFFACC15);
+  static const Color accentSurface = Color(0xFFFFF7D6);
 
   // Arka plan ve yüzeyler
-  static const Color background = Color(0xFFFAFAFA);
+  static const Color background = Color(0xFFF9F7FF);
   static const Color surface = Color(0xFFFFFFFF);
   static const Color surfaceVariant = Color(0xFFF3F0FF);
 
@@ -44,14 +46,17 @@ class NutriColors {
   static const Color textOnPrimary = Color(0xFFFFFFFF);
 
   // Durum renkleri
-  static const Color success = Color(0xFF10B981);
-  static const Color warning = Color(0xFFF59E0B);
-  static const Color error = Color(0xFFEF4444);
-  static const Color info = Color(0xFF3B82F6);
+  static const Color success = Color(0xFF166534);
+  static const Color successSurface = Color(0xFFDCFCE7);
+  static const Color warning = Color(0xFF854D0E);
+  static const Color error = Color(0xFFB91C1C);
+  static const Color errorSurface = Color(0xFFFEE2E2);
+  static const Color info = Color(0xFF1D4ED8);
 
   // Kenarlık ve ayırıcılar
-  static const Color border = Color(0xFFE5E7EB);
-  static const Color divider = Color(0xFFF3F4F6);
+  static const Color border = Color(0xFFE5DEF2);
+  static const Color divider = Color(0xFFF0EBF8);
+  static const Color controlOutline = Color(0xFF82778F);
 }
 
 // ── Aralık ve Boyut Sabitleri ────────────────────────────────────────────────
@@ -103,10 +108,10 @@ class NutriTheme {
     onPrimaryContainer: NutriColors.primaryDark,
 
     // İkincil renkler
-    secondary: NutriColors.primaryLight,
-    onSecondary: NutriColors.textOnPrimary,
-    secondaryContainer: NutriColors.surfaceVariant,
-    onSecondaryContainer: NutriColors.primaryDark,
+    secondary: NutriColors.accent,
+    onSecondary: NutriColors.textPrimary,
+    secondaryContainer: NutriColors.accentSurface,
+    onSecondaryContainer: NutriColors.textPrimary,
 
     // Üçüncül — bilgi vurguları için
     tertiary: NutriColors.info,
@@ -117,18 +122,19 @@ class NutriTheme {
     // Hata
     error: NutriColors.error,
     onError: NutriColors.textOnPrimary,
-    errorContainer: Color(0xFFFEE2E2),
+    errorContainer: NutriColors.errorSurface,
     onErrorContainer: Color(0xFF991B1B),
 
     // Yüzey ve arka plan
     surface: NutriColors.surface,
     onSurface: NutriColors.textPrimary,
+    surfaceContainerLow: NutriColors.background,
     surfaceContainerHighest: NutriColors.primarySurface,
     onSurfaceVariant: NutriColors.textSecondary,
 
     // Kenarlık ve gölgeler
-    outline: NutriColors.border,
-    outlineVariant: NutriColors.divider,
+    outline: NutriColors.controlOutline,
+    outlineVariant: NutriColors.border,
     shadow: Colors.black,
     scrim: Colors.black,
 
@@ -225,7 +231,7 @@ class NutriTheme {
       color: NutriColors.textPrimary,
     ),
     bodySmall: TextStyle(
-      fontSize: 12,
+      fontSize: 13,
       fontWeight: FontWeight.w400,
       letterSpacing: 0.4,
       height: 1.5,
@@ -258,6 +264,33 @@ class NutriTheme {
 
   // ── Bileşen Temaları ─────────────────────────────────────────────────────
 
+  static ButtonStyle get _actionStyle => ButtonStyle(
+    minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
+    padding: const WidgetStatePropertyAll(
+      EdgeInsets.symmetric(
+        horizontal: NutriSpacing.md,
+        vertical: NutriSpacing.sm,
+      ),
+    ),
+    tapTargetSize: MaterialTapTargetSize.padded,
+    visualDensity: VisualDensity.standard,
+    shape: WidgetStatePropertyAll(
+      RoundedRectangleBorder(borderRadius: NutriRadius.mdAll),
+    ),
+    textStyle: WidgetStatePropertyAll(_textTheme.labelLarge),
+  );
+
+  static FilledButtonThemeData get _filledButtonTheme =>
+      FilledButtonThemeData(style: _actionStyle);
+
+  static IconButtonThemeData get _iconButtonTheme => IconButtonThemeData(
+    style: IconButton.styleFrom(
+      minimumSize: const Size.square(48),
+      visualDensity: VisualDensity.standard,
+      tapTargetSize: MaterialTapTargetSize.padded,
+    ),
+  );
+
   /// AppBar — mor arka plan, beyaz metin, yükseltme yok
   static AppBarTheme get _appBarTheme => const AppBarTheme(
     backgroundColor: NutriColors.primary,
@@ -282,27 +315,14 @@ class NutriTheme {
   /// ElevatedButton — ana eylem butonları (CTA)
   static ElevatedButtonThemeData get _elevatedButtonTheme =>
       ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: NutriColors.primary,
-          foregroundColor: NutriColors.textOnPrimary,
-          disabledBackgroundColor: NutriColors.primaryLight.withValues(
-            alpha: 0.5,
-          ),
-          disabledForegroundColor: NutriColors.textOnPrimary.withValues(
-            alpha: 0.7,
-          ),
-          elevation: 2,
-          shadowColor: NutriColors.primary.withValues(alpha: 0.3),
-          padding: const EdgeInsets.symmetric(
-            horizontal: NutriSpacing.lg,
-            vertical: NutriSpacing.md,
-          ),
-          minimumSize: const Size(double.infinity, 52),
-          shape: RoundedRectangleBorder(borderRadius: NutriRadius.fullAll),
-          textStyle: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.5,
+        style: _actionStyle.merge(
+          ElevatedButton.styleFrom(
+            backgroundColor: NutriColors.primary,
+            foregroundColor: NutriColors.textOnPrimary,
+            disabledBackgroundColor: NutriColors.divider,
+            disabledForegroundColor: NutriColors.textSecondary,
+            elevation: 2,
+            shadowColor: NutriColors.primary.withValues(alpha: 0.3),
           ),
         ),
       );
@@ -310,37 +330,26 @@ class NutriTheme {
   /// OutlinedButton — ikincil eylem butonları
   static OutlinedButtonThemeData get _outlinedButtonTheme =>
       OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: NutriColors.primary,
-          padding: const EdgeInsets.symmetric(
-            horizontal: NutriSpacing.lg,
-            vertical: NutriSpacing.md,
-          ),
-          minimumSize: const Size(double.infinity, 52),
-          shape: RoundedRectangleBorder(borderRadius: NutriRadius.fullAll),
-          side: const BorderSide(color: NutriColors.primary, width: 1.5),
-          textStyle: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.5,
+        style: _actionStyle.copyWith(
+          side: WidgetStateProperty.resolveWith(
+            (states) => switch (states) {
+              _ when states.contains(WidgetState.disabled) => const BorderSide(
+                color: NutriColors.border,
+              ),
+              _ when states.contains(WidgetState.focused) => const BorderSide(
+                color: NutriColors.primary,
+                width: 2,
+              ),
+              _ => const BorderSide(color: NutriColors.controlOutline),
+            },
           ),
         ),
       );
 
   /// TextButton — üçüncül eylemler ve bağlantılar
   static TextButtonThemeData get _textButtonTheme => TextButtonThemeData(
-    style: TextButton.styleFrom(
-      foregroundColor: NutriColors.primary,
-      padding: const EdgeInsets.symmetric(
-        horizontal: NutriSpacing.md,
-        vertical: NutriSpacing.sm,
-      ),
-      shape: RoundedRectangleBorder(borderRadius: NutriRadius.mdAll),
-      textStyle: const TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 0.25,
-      ),
+    style: _actionStyle.copyWith(
+      textStyle: WidgetStatePropertyAll(_textTheme.labelMedium),
     ),
   );
 
@@ -359,14 +368,14 @@ class NutriTheme {
   /// Card — sonuç kartları, tahmin kartları
   static CardThemeData get _cardTheme => CardThemeData(
     color: NutriColors.surface,
-    elevation: 1,
+    elevation: 0,
     shadowColor: NutriColors.primary.withValues(alpha: 0.08),
     surfaceTintColor: Colors.transparent,
-    shape: RoundedRectangleBorder(borderRadius: NutriRadius.lgAll),
-    margin: const EdgeInsets.symmetric(
-      horizontal: NutriSpacing.md,
-      vertical: NutriSpacing.sm,
+    shape: RoundedRectangleBorder(
+      borderRadius: NutriRadius.lgAll,
+      side: const BorderSide(color: NutriColors.border),
     ),
+    margin: const EdgeInsets.symmetric(vertical: NutriSpacing.xs),
   );
 
   /// InputDecoration — arama, sohbet girişi ve form alanları
@@ -381,11 +390,11 @@ class NutriTheme {
     // Kenarlık stilleri
     border: OutlineInputBorder(
       borderRadius: NutriRadius.mdAll,
-      borderSide: const BorderSide(color: NutriColors.border),
+      borderSide: const BorderSide(color: NutriColors.controlOutline),
     ),
     enabledBorder: OutlineInputBorder(
       borderRadius: NutriRadius.mdAll,
-      borderSide: const BorderSide(color: NutriColors.border),
+      borderSide: const BorderSide(color: NutriColors.controlOutline),
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: NutriRadius.mdAll,
@@ -417,8 +426,23 @@ class NutriTheme {
       fontWeight: FontWeight.w500,
     ),
     errorStyle: const TextStyle(color: NutriColors.error, fontSize: 12),
+    errorMaxLines: 4,
     prefixIconColor: NutriColors.textSecondary,
     suffixIconColor: NutriColors.textSecondary,
+  );
+
+  static DropdownMenuThemeData get _dropdownMenuTheme => DropdownMenuThemeData(
+    textStyle: _textTheme.bodyMedium,
+    inputDecorationTheme: _inputDecorationTheme,
+    menuStyle: MenuStyle(
+      backgroundColor: const WidgetStatePropertyAll(NutriColors.surface),
+      shape: WidgetStatePropertyAll(
+        RoundedRectangleBorder(
+          borderRadius: NutriRadius.mdAll,
+          side: const BorderSide(color: NutriColors.border),
+        ),
+      ),
+    ),
   );
 
   /// BottomNavigationBar — ana sayfa alt navigasyonu
@@ -457,8 +481,8 @@ class NutriTheme {
 
   /// Chip — etiketler ve filtreler (güven seviyesi göstergesi vb.)
   static ChipThemeData get _chipTheme => ChipThemeData(
-    backgroundColor: NutriColors.primarySurface,
-    selectedColor: NutriColors.primary,
+    backgroundColor: NutriColors.surface,
+    selectedColor: NutriColors.primarySurface,
     disabledColor: NutriColors.divider,
     labelStyle: const TextStyle(
       fontSize: 13,
@@ -468,10 +492,11 @@ class NutriTheme {
     secondaryLabelStyle: const TextStyle(
       fontSize: 13,
       fontWeight: FontWeight.w500,
-      color: NutriColors.textOnPrimary,
+      color: NutriColors.primaryDark,
     ),
     shape: RoundedRectangleBorder(borderRadius: NutriRadius.fullAll),
-    side: BorderSide.none,
+    side: const BorderSide(color: NutriColors.border),
+    checkmarkColor: NutriColors.primaryDark,
     padding: const EdgeInsets.symmetric(
       horizontal: NutriSpacing.sm,
       vertical: NutriSpacing.xs,
@@ -484,6 +509,12 @@ class NutriTheme {
     surfaceTintColor: Colors.transparent,
     elevation: 6,
     shape: RoundedRectangleBorder(borderRadius: NutriRadius.xlAll),
+    actionsPadding: const EdgeInsets.fromLTRB(
+      NutriSpacing.md,
+      0,
+      NutriSpacing.md,
+      NutriSpacing.sm,
+    ),
     titleTextStyle: const TextStyle(
       fontSize: 20,
       fontWeight: FontWeight.w600,
@@ -544,12 +575,15 @@ class NutriTheme {
 
     // Bileşen temaları
     appBarTheme: _appBarTheme,
+    filledButtonTheme: _filledButtonTheme,
     elevatedButtonTheme: _elevatedButtonTheme,
     outlinedButtonTheme: _outlinedButtonTheme,
     textButtonTheme: _textButtonTheme,
     floatingActionButtonTheme: _fabTheme,
     cardTheme: _cardTheme,
     inputDecorationTheme: _inputDecorationTheme,
+    dropdownMenuTheme: _dropdownMenuTheme,
+    iconButtonTheme: _iconButtonTheme,
     navigationBarTheme: _navigationBarTheme,
     chipTheme: _chipTheme,
     dialogTheme: _dialogTheme,

@@ -3,9 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../app/local_day.dart';
-import '../app/nutrition_display.dart';
+import '../app/theme.dart';
 import '../models/daily_intake_summary.dart';
 import '../services/meal_repository.dart';
+import 'design_components.dart';
 
 class DailyIntakeCard extends StatefulWidget {
   const DailyIntakeCard({
@@ -102,20 +103,24 @@ class _DailyIntakeCardState extends State<DailyIntakeCard>
     final summary = _summary;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        padding: const EdgeInsets.fromLTRB(
+          NutriSpacing.md + NutriSpacing.xs,
+          NutriSpacing.md + NutriSpacing.xs,
+          NutriSpacing.md + NutriSpacing.xs,
+          NutriSpacing.sm,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
+            NutriSectionHeading(
               'Bugünkü tüketim',
-              style: Theme.of(context).textTheme.titleMedium,
+              description: turkishDay(_day),
             ),
-            Text(turkishDay(_day)),
-            const SizedBox(height: 8),
+            const SizedBox(height: NutriSpacing.sm),
             if (_failed) ...[
-              Semantics(
-                liveRegion: true,
-                child: const Text('Bugünkü tüketim yüklenemedi.'),
+              const NutriStatusMessage(
+                status: NutriStatus.error,
+                message: 'Bugünkü tüketim yüklenemedi.',
               ),
               Align(
                 alignment: Alignment.centerLeft,
@@ -125,19 +130,27 @@ class _DailyIntakeCardState extends State<DailyIntakeCard>
                 ),
               ),
             ] else if (summary == null)
-              Semantics(
-                liveRegion: true,
-                child: const Text('Bugünkü tüketim yükleniyor…'),
+              const NutriStatusMessage(
+                status: NutriStatus.loading,
+                message: 'Bugünkü tüketim yükleniyor…',
               )
             else if (summary.mealCount == 0)
-              const Text('Öğün kaydedilmedi')
+              const NutriStatusMessage(
+                status: NutriStatus.empty,
+                message: 'Öğün kaydedilmedi',
+              )
             else ...[
               Text('Kaydedilen öğün: ${summary.mealCount}'),
-              _nutrient('Enerji', summary.energy, 'kcal'),
-              _nutrient('Protein', summary.protein, 'g'),
-              _nutrient('Toplam karbonhidrat', summary.totalCarbohydrate, 'g'),
-              _nutrient('Yağ', summary.fat, 'g'),
-              _nutrient('Lif', summary.fiber, 'g'),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: NutriSpacing.sm),
+                child: _nutrient(
+                  'Enerji',
+                  summary.energy,
+                  'kcal',
+                  emphasized: true,
+                ),
+              ),
+              _buildNutrientTiles(summary),
               _nutrient(
                 'Kullanılabilir karbonhidrat',
                 summary.availableCarbohydrate,
@@ -162,9 +175,61 @@ class _DailyIntakeCardState extends State<DailyIntakeCard>
     );
   }
 
-  Widget _nutrient(String label, NutrientTotal nutrient, String unit) {
-    final display = formatNutrient(nutrient.total, unit);
-    final partial = nutrient.isPartial ? ' · Kısmi toplam' : '';
-    return Text('$label: $display$partial');
+  Widget _buildNutrientTiles(DailyIntakeSummary summary) {
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 600 * scale
+            ? 4
+            : constraints.maxWidth >= 240 * scale
+            ? 2
+            : 1;
+        final width =
+            (constraints.maxWidth - NutriSpacing.sm * (columns - 1)) / columns;
+        return Wrap(
+          spacing: NutriSpacing.sm,
+          runSpacing: NutriSpacing.sm,
+          children: [
+            for (final (label, nutrient) in [
+              ('Protein', summary.protein),
+              ('Toplam karbonhidrat', summary.totalCarbohydrate),
+              ('Yağ', summary.fat),
+              ('Lif', summary.fiber),
+            ])
+              SizedBox(
+                width: width,
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 60),
+                  alignment: AlignmentDirectional.centerStart,
+                  decoration: BoxDecoration(
+                    color: NutriColors.surfaceVariant,
+                    borderRadius: NutriRadius.mdAll,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: NutriSpacing.sm,
+                      vertical: NutriSpacing.xs,
+                    ),
+                    child: _nutrient(label, nutrient, 'g'),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
   }
+
+  Widget _nutrient(
+    String label,
+    NutrientTotal nutrient,
+    String unit, {
+    bool emphasized = false,
+  }) => NutrientValueLine(
+    label: label,
+    value: nutrient.total,
+    unit: unit,
+    isPartial: nutrient.isPartial,
+    emphasized: emphasized,
+  );
 }

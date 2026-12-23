@@ -14,6 +14,7 @@ import 'app/theme.dart';
 import 'models/meal_entry.dart';
 import 'models/nutrition_models.dart';
 import 'models/user_profile.dart';
+import 'screens/home_overview.dart';
 import 'screens/meal_history_screen.dart';
 import 'screens/user_profile_screen.dart';
 import 'services/local_meal_repository.dart';
@@ -64,12 +65,11 @@ class NutriHomeScreen extends StatefulWidget {
 }
 
 class _NutriHomeScreenState extends State<NutriHomeScreen> {
-  static const Color _purple = Color(0xFF7C3AED);
-  static const Color _darkPurple = Color(0xFF5B21B6);
-  static const Color _yellow = Color(0xFFFACC15);
+  static const Color _purple = NutriColors.primary;
+  static const Color _yellow = NutriColors.accent;
   static const Color _ink = Color(0xFF251747);
   static const Color _muted = Color(0xFF766B8D);
-  static const Color _background = Color(0xFFF9F7FF);
+  static const Color _background = NutriColors.background;
 
   int _selectedIndex = 0;
   late final _localProfileRepository = LocalUserProfileRepository();
@@ -1733,129 +1733,66 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: _openTab,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Ana Sayfa',
+      bottomNavigationBar: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: HomeOverview.maxContentWidth),
+          child: ClipRRect(
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(NutriRadius.lg),
+            ),
+            child: NavigationBar(
+              selectedIndex: _selectedIndex,
+              onDestinationSelected: _openTab,
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.home_outlined),
+                  selectedIcon: Icon(Icons.home_rounded),
+                  label: 'Ana Sayfa',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.camera_alt_outlined),
+                  selectedIcon: Icon(Icons.camera_alt_rounded),
+                  label: 'Analiz',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.chat_bubble_outline_rounded),
+                  selectedIcon: Icon(Icons.chat_bubble_rounded),
+                  label: 'Sohbet',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.person_outline_rounded),
+                  selectedIcon: Icon(Icons.person_rounded),
+                  label: 'Profil',
+                ),
+              ],
+            ),
           ),
-          NavigationDestination(
-            icon: Icon(Icons.camera_alt_outlined),
-            selectedIcon: Icon(Icons.camera_alt_rounded),
-            label: 'Analiz',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.chat_bubble_outline_rounded),
-            selectedIcon: Icon(Icons.chat_bubble_rounded),
-            label: 'Sohbet',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline_rounded),
-            selectedIcon: Icon(Icons.person_rounded),
-            label: 'Profil',
-          ),
-        ],
+        ),
       ),
     );
   }
 
   Widget _buildHome() {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildHeader(),
-                  const SizedBox(height: 24),
-                  _buildHero(),
-                  if (_savedProfile case final profile?) ...[
-                    const SizedBox(height: 16),
-                    DailyGoalsSummary(goals: profile.dailyGoals),
-                  ],
-                  const SizedBox(height: 16),
-                  DailyIntakeCard(
-                    repository: _mealRepository,
-                    now: widget.now,
-                    revision: _intakeRevision,
-                    onOpenHistory: _openMealHistory,
-                  ),
-                  const SizedBox(height: 28),
-                  Text(
-                    'Keşfet',
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: _ink,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _featureCard(
-                          icon: Icons.center_focus_strong_rounded,
-                          iconColor: _purple,
-                          title: 'Yemek Analizi',
-                          description: '25 Türk yemeği için AI tahminleri',
-                          onTap: () => _openTab(1),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _featureCard(
-                          icon: Icons.forum_outlined,
-                          iconColor: const Color(0xFFC08A00),
-                          title: 'AI Asistan',
-                          description: 'Beslenme sorularına sohbet desteği',
-                          onTap: () => _openTab(2),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: const Color(0xFFEAE4F4)),
-                    ),
-                    child: const Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Geliştirme aşamasındayız ✨',
-                          style: TextStyle(
-                            color: _ink,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        SizedBox(height: 6),
-                        Text(
-                          'Yemek analizi ve yapay zekâ sohbeti yerel sunucumuz üzerinden test ediliyor.',
-                          style: TextStyle(
-                            color: _muted,
-                            fontSize: 13,
-                            height: 1.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+    final profile = _savedProfile;
+    return HomeOverview(
+      displayName: profile?.displayName,
+      intakeCard: DailyIntakeCard(
+        repository: _mealRepository,
+        now: widget.now,
+        revision: _intakeRevision,
+        onOpenHistory: _openMealHistory,
+      ),
+      goalsCard: profile == null
+          ? null
+          : DailyGoalsSummary(
+              goals: profile.dailyGoals,
+              compact: true,
+              onEdit: () => _openTab(3),
             ),
-          ),
-        );
-      },
+      onAnalyze: () => _openTab(1),
+      onChat: () => _openTab(2),
+      onProfile: () => _openTab(3),
     );
   }
 
@@ -1867,161 +1804,6 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
       ),
     );
     if (mounted) setState(() => _intakeRevision++);
-  }
-
-  Widget _buildHeader() {
-    return Row(
-      children: [
-        Container(
-          width: 46,
-          height: 46,
-          decoration: BoxDecoration(
-            color: _purple,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: const Icon(Icons.restaurant_rounded, color: Colors.white),
-        ),
-        const SizedBox(width: 12),
-        const Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'NutriAI',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: _ink,
-                ),
-              ),
-              Text(
-                'Akıllı beslenme asistanı',
-                style: TextStyle(color: _muted, fontSize: 12),
-              ),
-            ],
-          ),
-        ),
-        IconButton(
-          tooltip: 'Profil',
-          onPressed: () => _openTab(3),
-          icon: const Icon(Icons.account_circle_outlined, color: _purple),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildHero() {
-    final name = _savedProfile?.displayName;
-    return Container(
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [_darkPurple, _purple],
-        ),
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            name == null ? 'MERHABA! 👋' : 'Merhaba, $name! 👋',
-            style: const TextStyle(
-              color: Color(0xFFE9D5FF),
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1,
-            ),
-          ),
-          const SizedBox(height: 10),
-          const Text(
-            'Bugün ne yedin?',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 26,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 10),
-          const Text(
-            'Yemeğinin fotoğrafını ekle, yapay zekâ en olası yemekleri tahmin etsin.',
-            style: TextStyle(
-              color: Color(0xFFF3E8FF),
-              fontSize: 14,
-              height: 1.5,
-            ),
-          ),
-          const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: () => _openTab(1),
-              icon: const Icon(Icons.camera_alt_rounded),
-              label: const Text('Yemek Analiz Et'),
-              style: FilledButton.styleFrom(
-                backgroundColor: _yellow,
-                foregroundColor: _ink,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                textStyle: const TextStyle(fontWeight: FontWeight.w800),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _featureCard({
-    required IconData icon,
-    required Color iconColor,
-    required String title,
-    required String description,
-    required VoidCallback onTap,
-  }) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 160),
-          padding: const EdgeInsets.all(15),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFFEAE4F4)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, size: 27, color: iconColor),
-              const SizedBox(height: 16),
-              Text(
-                title,
-                style: const TextStyle(
-                  color: _ink,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                description,
-                style: const TextStyle(
-                  color: _muted,
-                  fontSize: 12,
-                  height: 1.4,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   Widget _buildAnalyzeScreen() {

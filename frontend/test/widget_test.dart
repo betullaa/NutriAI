@@ -11,14 +11,27 @@ void main() {
 
       // Ana sayfa başlıkları
       expect(find.text('NutriAI'), findsOneWidget);
-      expect(find.text('Akıllı beslenme asistanı'), findsOneWidget);
-      expect(find.text('Bugün ne yedin?'), findsOneWidget);
+      expect(find.text('MERHABA! 👋'), findsOneWidget);
+      expect(find.text('Bugünkü tüketim'), findsOneWidget);
+      expect(
+        find.text('Fotoğraf ekle veya yemeğini manuel seç.'),
+        findsOneWidget,
+      );
 
       // Ana sayfadaki yemek analizi çağrı butonu
-      final heroAnalyzeButton =
-          find.widgetWithText(FilledButton, 'Yemek Analiz Et');
+      final heroAnalyzeButton = find.widgetWithText(
+        FilledButton,
+        'Yemek Analiz Et',
+      );
       expect(heroAnalyzeButton, findsOneWidget);
-      expect(tester.widget<FilledButton>(heroAnalyzeButton).onPressed, isNotNull);
+      expect(
+        tester.widget<FilledButton>(heroAnalyzeButton).onPressed,
+        isNotNull,
+      );
+      expect(
+        tester.getTopLeft(find.text('Bugünkü tüketim')).dy,
+        lessThan(tester.getTopLeft(heroAnalyzeButton).dy),
+      );
 
       // Alt gezinme çubuğundaki dört sekme
       expect(find.byType(NavigationDestination), findsNWidgets(4));
