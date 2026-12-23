@@ -187,7 +187,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             unreadable ? 'Profil sıfırlansın mı?' : 'Profil silinsin mi?',
           ),
           content: const Text(
-            'Bu cihazdaki profil kaydı kalıcı olarak silinecek.',
+            'Bu cihazdaki profil kaydı kalıcı olarak silinecek. Öğün geçmişi korunur. '
+            'Onu kaldırmak için Beslenme geçmişi ekranındaki Tüm geçmişi sil seçeneğini kullanın.',
           ),
           actions: [
             TextButton(

@@ -9,8 +9,13 @@ import 'package:http/testing.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:nutri_ai/app/theme.dart';
 import 'package:nutri_ai/main.dart';
+import 'package:nutri_ai/models/meal_entry.dart';
 import 'package:nutri_ai/screens/user_profile_screen.dart';
 import 'package:nutri_ai/services/local_user_profile_repository.dart';
+import 'package:nutri_ai/services/meal_repository.dart';
+import 'package:nutri_ai/widgets/meal_save_dialog.dart';
+
+import 'support/intake_fixture.dart';
 
 typedef Json = Map<String, Object?>;
 
@@ -227,11 +232,18 @@ final class _StoredPrivacyFixture implements UserProfileRecordStore {
   Future<void> remove() async => fail('Beklenmeyen profil silme işlemi.');
 }
 
-Widget _app(_Api api, _Picker picker) => MaterialApp(
+Widget _app(
+  _Api api,
+  _Picker picker, {
+  MealRepository? meals,
+  DateTime Function() now = DateTime.now,
+}) => MaterialApp(
   theme: NutriTheme.lightTheme,
   home: NutriHomeScreen(
     httpClient: api.client,
     imagePicker: picker,
+    mealRepository: meals,
+    now: now,
     profileRepository: LocalUserProfileRepository.withStore(
       const _StoredPrivacyFixture(containsProfile: false),
     ),
@@ -261,8 +273,14 @@ Future<void> _tab(WidgetTester tester, String label) => _tap(
   find.descendant(of: find.byType(NavigationBar), matching: _label(label)),
 );
 
-Future<void> _open(WidgetTester tester, _Api api, _Picker picker) async {
-  await tester.pumpWidget(_app(api, picker));
+Future<void> _open(
+  WidgetTester tester,
+  _Api api,
+  _Picker picker, {
+  MealRepository? meals,
+  DateTime Function() now = DateTime.now,
+}) async {
+  await tester.pumpWidget(_app(api, picker, meals: meals, now: now));
   await _tab(tester, 'Analiz');
 }
 
@@ -628,6 +646,7 @@ void main() {
 
   _portionDraftTests();
   _calculationTests();
+  _mealSaveTests();
   _nutritionSafetyTests();
   _integrationRegressionTests();
 }
@@ -995,6 +1014,240 @@ Json _calculated(Json request) => {
   'reference_nutrients': _reference(),
   'estimate_note': 'Gramaj kullanıcı girdisidir ve fotoğraftan ölçülmez.',
 };
+
+final class _MealRepositorySpy implements MealRepository {
+  final attempts = <MealEntry>[];
+  final saved = <MealEntry>[];
+  Completer<void>? gate;
+  bool failWrite = false;
+
+  @override
+  Future<void> save(MealEntry entry) async {
+    attempts.add(entry);
+    await gate?.future;
+    if (failWrite) throw StateError('TEST_PRIVATE_ERROR');
+    saved.add(entry);
+  }
+
+  @override
+  Future<List<MealEntry>> readAll() async => throw UnimplementedError();
+
+  @override
+  Future<List<MealEntry>> readForDay(String day) async =>
+      saved.where((entry) => entry.consumedOnLocal == day).toList();
+
+  @override
+  Future<void> delete(String entryId, {required bool confirmed}) async =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> clear({required bool confirmed}) async =>
+      throw UnimplementedError();
+}
+
+void _mealSaveTests() {
+  group('9.4 öğün kaydı', () {
+    final saveButton = _label('Öğünü kaydet');
+    final dialog = find.byType(MealSaveDialog);
+    Finder dialogText(String text) =>
+        find.descendant(of: dialog, matching: _label(text));
+
+    _Api createApi() => _Api(
+      calculationReply: (request) async => _json(_calculated(request)),
+    );
+
+    Future<void> openCalculated(
+      WidgetTester tester,
+      _Api api,
+      _MealRepositorySpy meals,
+    ) async {
+      await _open(tester, api, _Picker(), meals: meals);
+      await _approveDraft(tester, grams: '150');
+      await _calculate(tester);
+    }
+
+    testWidgets('yalnız güncel başarılı hesaplama kaydedilebilir', (tester) async {
+      final pending = Completer<http.Response>();
+      final api = _Api(calculationReply: (_) => pending.future);
+      final meals = _MealRepositorySpy();
+      await _open(tester, api, _Picker(), meals: meals);
+      await _choosePhoto(tester);
+      await _analyze(tester);
+      expect(saveButton, findsNothing);
+      await _manualSelect(tester, 'asure');
+      expect(saveButton, findsNothing);
+      await _approveDraft(tester, grams: '150');
+      expect(saveButton, findsNothing);
+      await _calculate(tester, settle: false);
+      expect(saveButton, findsNothing);
+      pending.complete(_json(_calculated(api.calculationRequests.single)));
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Öğünü kaydet')).onPressed, isNotNull);
+      await _enterPortion(tester, '151');
+      expect(saveButton, findsNothing);
+      expect(meals.attempts, isEmpty);
+    });
+
+    testWidgets('onay özeti gösterilir ve iptal veya kapatma yazmaz', (tester) async {
+      final meals = _MealRepositorySpy();
+      await openCalculated(tester, createApi(), meals);
+      await _tap(tester, saveButton);
+      expect(dialogText('Yemek: Baklava'), findsOneWidget);
+      expect(dialogText('Besin profili: $_baklavaProfileName'), findsOneWidget);
+      expect(dialogText('Porsiyon: 150 g'), findsOneWidget);
+      expect(dialogText('Enerji: 660 kcal'), findsOneWidget);
+      expect(dialogText('Belirtilmedi'), findsOneWidget);
+      await _tap(tester, dialogText('İptal'));
+      await _tap(tester, saveButton);
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      expect(dialog, findsNothing);
+      expect(meals.attempts, isEmpty);
+    });
+
+    testWidgets('profil olmadan porsiyonu, tarihi ve kategoriyi HTTP çağrısı olmadan kaydeder', (
+      tester,
+    ) async {
+      final api = createApi();
+      final meals = _MealRepositorySpy();
+      await openCalculated(tester, api, meals);
+      final calls = (api.catalogCalls, api.analysisCalls, api.calculationRequests.length);
+      await _tap(tester, saveButton);
+      await _tap(tester, find.textContaining('Tüketim tarihi:'));
+      final picker = tester.widget<DatePickerDialog>(find.byType(DatePickerDialog));
+      final today = DateUtils.dateOnly(DateTime.now());
+      expect(picker.lastDate, today);
+      final priorDay = DateTime(today.year, today.month, today.day - 1);
+      final futureDay = DateTime(today.year, today.month, today.day + 1);
+      final datePicker = find.byType(DatePickerDialog);
+      final strings = MaterialLocalizations.of(tester.element(datePicker));
+      await _tap(tester, find.byTooltip(strings.inputDateModeButtonLabel));
+      final dateInput = find.descendant(of: datePicker, matching: find.byType(TextField));
+      await tester.enterText(dateInput, strings.formatCompactDate(futureDay));
+      await _tap(tester, _label('Seç'));
+      expect(_label('Bugün veya geçmiş bir gün seç.'), findsOneWidget);
+      await tester.enterText(dateInput, strings.formatCompactDate(priorDay));
+      await _tap(tester, _label('Seç'));
+      await _tap(tester, find.byType(DropdownButtonFormField<MealCategory?>));
+      await _tap(tester, _label('Öğle yemeği').last);
+      await _tap(tester, dialogText('Kaydet'));
+      final entry = meals.saved.single;
+      expect(entry.entryId, matches(r'^[0-9a-f]{32}$'));
+      expect(entry.portionG, 150);
+      expect(entry.profileId, 'baklava_usda_mixed_nuts');
+      expect(entry.nutrients.energyKcal, 660);
+      expect(entry.nutrients.proteinG, 9.870000000000001);
+      expect(entry.nutrients.carbsAvailableG, isNull);
+      expect(entry.consumedOnLocal, priorDay.toIso8601String().split('T').first);
+      expect(entry.recordedAtUtc.isUtc, isTrue);
+      expect(entry.mealCategory, MealCategory.lunch);
+      expect((api.catalogCalls, api.analysisCalls, api.calculationRequests.length), calls);
+      expect(_label('Öğün kaydedildi'), findsOneWidget);
+      expect(saveButton, findsNothing);
+    });
+
+    testWidgets('çift gönderimi engeller ve aynı nesneyle yeniden dener', (tester) async {
+      final meals = _MealRepositorySpy()
+        ..failWrite = true
+        ..gate = Completer<void>();
+      await openCalculated(tester, createApi(), meals);
+      await _tap(tester, saveButton);
+      final confirm = dialogText('Kaydet');
+      await tester.tap(confirm);
+      await tester.tap(confirm, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(meals.attempts, hasLength(1));
+      expect(_label('Öğün kaydediliyor…'), findsOneWidget);
+      expect(_label('Öğün kaydedildi'), findsNothing);
+      meals.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(_label('Öğün kaydedilemedi. Tekrar deneyin.'), findsOneWidget);
+      expect(find.textContaining('TEST_PRIVATE_ERROR'), findsNothing);
+      meals.failWrite = false;
+      await _tap(tester, _label('Tekrar dene'));
+      expect(meals.attempts.last, same(meals.attempts.first));
+      expect(meals.saved.single.mealCategory, isNull);
+      await _tap(tester, _label('Başka porsiyon kaydet'));
+      expect(dialogText('Başka porsiyonu kaydet'), findsOneWidget);
+      await _tap(tester, dialogText('Kaydet'));
+      expect(meals.saved, hasLength(2));
+      expect(meals.saved.last.entryId, isNot(meals.saved.first.entryId));
+    });
+
+    testWidgets('onay penceresi açıkken sonuç geçersizleşirse yazmaz', (tester) async {
+      final meals = _MealRepositorySpy();
+      await openCalculated(tester, createApi(), meals);
+      await _tap(tester, saveButton);
+      await tester.pumpWidget(_app(createApi(), _Picker(), meals: meals));
+      await tester.pumpAndSettle();
+      await _tap(tester, dialogText('Kaydet'));
+      expect(meals.attempts, isEmpty);
+      expect(saveButton, findsNothing);
+    });
+
+    testWidgets('geciken eski yazma yeni sonucu kaydedilmiş göstermez', (tester) async {
+      final meals = _MealRepositorySpy()..gate = Completer<void>();
+      await openCalculated(tester, createApi(), meals);
+      await _tap(tester, saveButton);
+      await _tap(tester, dialogText('Kaydet'));
+      await _enterPortion(tester, '180');
+      await _tap(tester, _approval);
+      await _calculate(tester);
+      expect(saveButton, findsOneWidget);
+      meals.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(meals.saved.single.portionG, 150);
+      expect(_label('Öğün kaydedildi'), findsNothing);
+      expect(saveButton, findsOneWidget);
+    });
+
+    testWidgets('9.6 bugün kaydı özeti yeniler, geçmiş veya başarısız kayıt değiştirmez', (
+      tester,
+    ) async {
+      final api = createApi();
+      final meals = _MealRepositorySpy()..gate = Completer<void>();
+      await _open(tester, api, _Picker(), meals: meals, now: () => DateTime(2026, 12, 21, 13));
+      await _approveDraft(tester, grams: '150');
+      await _calculate(tester);
+      await _tap(tester, saveButton);
+      await _tap(tester, dialogText('İptal'));
+      await _tab(tester, 'Ana Sayfa');
+      expect(_label('Öğün kaydedilmedi'), findsOneWidget);
+      expect(meals.attempts, isEmpty);
+      await _tab(tester, 'Analiz');
+      await _tap(tester, saveButton);
+      await _tap(tester, dialogText('Kaydet'));
+      await _tab(tester, 'Ana Sayfa');
+      expect(_label('Öğün kaydedilmedi'), findsOneWidget);
+      meals.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(_label('Kaydedilen öğün: 1'), findsOneWidget);
+      expect(_label('Enerji: 660 kcal'), findsOneWidget);
+      await _tab(tester, 'Analiz');
+      await _tap(tester, _label('Başka porsiyon kaydet'));
+      await _tap(tester, find.textContaining('Tüketim tarihi:'));
+      final calendar = tester.widget<CalendarDatePicker>(find.byType(CalendarDatePicker));
+      calendar.onDateChanged(DateTime(2026, 12, 20));
+      await tester.pumpAndSettle();
+      await _tap(tester, _label('Seç'));
+      await _tap(tester, dialogText('Kaydet'));
+      expect(meals.saved.last.consumedOnLocal, '2026-12-20');
+      await _tab(tester, 'Ana Sayfa');
+      expect(_label('Kaydedilen öğün: 1'), findsOneWidget);
+      await _tab(tester, 'Analiz');
+      meals.failWrite = true;
+      await _tap(tester, _label('Başka porsiyon kaydet'));
+      await _tap(tester, dialogText('Kaydet'));
+      expect(_label('Öğün kaydedilemedi. Tekrar deneyin.'), findsOneWidget);
+      await _tab(tester, 'Ana Sayfa');
+      expect(_label('Kaydedilen öğün: 1'), findsOneWidget);
+      expect(_label('Enerji: 660 kcal'), findsOneWidget);
+      expect(api.calculationRequests, hasLength(1));
+      expect(api.catalogCalls, 1);
+      expect(api.analysisCalls, 0);
+    });
+  });
+}
 
 void _calculationTests() {
   group('7.6 besin hesabı', () {
@@ -1962,7 +2215,7 @@ void _integrationRegressionTests() {
     );
 
     testWidgets(
-      'yerel kullanıcı profili analiz hesaplama veya sohbet isteklerine eklenmez',
+      'yerel profil, öğün ve tüketim özeti analiz hesaplama veya sohbet isteklerine eklenmez',
       (tester) async {
         final paths = <String>[];
         void inspect(http.Request request) {
@@ -1973,6 +2226,15 @@ void _integrationRegressionTests() {
             'SyntheticPrivateName',
             '927.625',
             'daily_goals',
+            'synthetic-private-meal-a',
+            'synthetic-private-meal-b',
+            '987.125',
+            '987.250',
+            '1974.375',
+            '1974.38',
+            '1974,38',
+            'consumed_on_local',
+            'recorded_at_utc',
           ]) {
             expect(body, isNot(contains(privateValue)));
             expect(request.url.toString(), isNot(contains(privateValue)));
@@ -1990,6 +2252,11 @@ void _integrationRegressionTests() {
           inspectRequest: inspect,
           calculationReply: (payload) async => _json(_calculated(payload)),
         );
+        final meals = _MealRepositorySpy()
+          ..saved.addAll([
+            intakeMeal('synthetic-private-meal-a', energy: 987.125),
+            intakeMeal('synthetic-private-meal-b', energy: 987.250),
+          ]);
         await http.runWithClient(
           () async {
             await tester.pumpWidget(MaterialApp(
@@ -1997,6 +2264,8 @@ void _integrationRegressionTests() {
               home: NutriHomeScreen(
                 httpClient: api.client,
                 imagePicker: _Picker(),
+                mealRepository: meals,
+                now: () => DateTime(2026, 12, 21, 13),
                 profileRepository: LocalUserProfileRepository.withStore(
                   const _StoredPrivacyFixture(),
                 ),
@@ -2004,6 +2273,7 @@ void _integrationRegressionTests() {
             ));
             await tester.pumpAndSettle();
             expect(find.text('Merhaba, SyntheticPrivateName! 👋'), findsOneWidget);
+            expect(find.text('Enerji: 1974,38 kcal'), findsOneWidget);
             await _tab(tester, 'Analiz');
             await _choosePhoto(tester);
             await _analyze(tester);
@@ -2014,6 +2284,23 @@ void _integrationRegressionTests() {
               'portion_g': 150,
               'confirmed': true,
             });
+            await _tap(tester, _label('Öğünü kaydet'));
+            await _tap(tester, find.descendant(
+              of: find.byType(MealSaveDialog),
+              matching: _label('Kaydet'),
+            ));
+            final snapshot = jsonEncode(meals.attempts.single.toJson());
+            for (final excluded in [
+              'test.png',
+              '"image"',
+              '"base64"',
+              '"file_path"',
+              '"raw_response"',
+              'SyntheticPrivateName',
+              'synthetic-private-id',
+            ]) {
+              expect(snapshot, isNot(contains(excluded)));
+            }
             await _tab(tester, 'Sohbet');
             await tester.enterText(find.byType(TextField), 'Sentetik soru');
             await tester.pump();

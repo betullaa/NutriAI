@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -7,14 +8,22 @@ import 'package:image_picker/image_picker.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
+import 'app/local_day.dart';
+import 'app/nutrition_display.dart';
 import 'app/theme.dart';
+import 'models/meal_entry.dart';
 import 'models/nutrition_models.dart';
 import 'models/user_profile.dart';
+import 'screens/meal_history_screen.dart';
 import 'screens/user_profile_screen.dart';
+import 'services/local_meal_repository.dart';
 import 'services/local_user_profile_repository.dart';
+import 'services/meal_repository.dart';
 import 'services/nutrition_api.dart';
 import 'services/user_profile_repository.dart';
 import 'widgets/daily_goals_summary.dart';
+import 'widgets/daily_intake_card.dart';
+import 'widgets/meal_save_dialog.dart';
 
 void main() {
   runApp(const NutriApp());
@@ -40,11 +49,15 @@ class NutriHomeScreen extends StatefulWidget {
     this.httpClient,
     this.imagePicker,
     this.profileRepository,
+    this.mealRepository,
+    this.now = DateTime.now,
   });
 
   final http.Client? httpClient;
   final ImagePicker? imagePicker;
   final UserProfileRepository? profileRepository;
+  final MealRepository? mealRepository;
+  final DateTime Function() now;
 
   @override
   State<NutriHomeScreen> createState() => _NutriHomeScreenState();
@@ -87,6 +100,12 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
   int _calculationRequestId = 0;
   bool _isCalculatingNutrition = false;
   NutritionCalculationResult? _nutritionResult;
+  late final _localMealRepository = LocalMealRepository();
+  MealRepository get _mealRepository => widget.mealRepository ?? _localMealRepository;
+  MealEntry? _mealEntry;
+  _MealWriteState? _mealWriteState;
+  bool _mealDialogOpen = false;
+  int _intakeRevision = 0;
   String? _calculationError;
   String? _catalogRefreshMessage;
 
@@ -578,6 +597,7 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
     _calculationRequestId++;
     _isCalculatingNutrition = false;
     _nutritionResult = null;
+    _clearMealAttempt();
     _calculationError = null;
   }
 
@@ -660,6 +680,7 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
     setState(() {
       _isCalculatingNutrition = true;
       _nutritionResult = null;
+      _clearMealAttempt();
       _calculationError = null;
     });
     try {
@@ -911,7 +932,7 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
                 profile.nameTr,
                 style: Theme.of(context).textTheme.titleSmall,
               ),
-              Text(_nutritionScopeLabel(profile.matchScope)),
+              Text(nutritionScopeLabel(profile.matchScope)),
               Text('Hazırlanış: ${profile.preparation}'),
               Text('Sınırlamalar: ${profile.limitations}'),
               Text('Kaynak: ${profile.source.attribution}'),
@@ -997,35 +1018,113 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
     );
   }
 
-  String _nutritionScopeLabel(String scope) => scope == 'general_reference'
-      ? 'Genel referans profili'
-      : 'Belirli bir hazırlanış veya tarif türüne ait profil';
+  void _clearMealAttempt() {
+    _mealEntry = null;
+    _mealWriteState = null;
+  }
 
-  String _formatNutrient(double? value, String unit) {
-    if (value == null) return 'Veri yok';
-    if (value >= 1e21) {
-      return '${value.toStringAsExponential(2).replaceFirst('.', ',')} $unit';
+  bool _canSaveMeal(NutritionCalculationResult result) {
+    final request = _currentNutritionRequest;
+    return identical(_nutritionResult, result) &&
+        !_isCalculatingNutrition &&
+        request != null &&
+        request.profileId == result.profileId &&
+        request.portionG == result.portionG &&
+        _confirmedFood?.foodId == result.foodId &&
+        _nutritionCatalog?.catalogVersion == result.catalogVersion;
+  }
+
+  Future<void> _confirmMeal(
+    NutritionCalculationResult result,
+    String portion,
+  ) async {
+    if (_mealDialogOpen ||
+        _mealWriteState == _MealWriteState.writing ||
+        !_canSaveMeal(result)) {
+      return;
     }
-    // Backend kayan nokta gürültüsünü yalnızca gösterimde yumuşat.
-    final scaled = value * 100;
-    final rounded = (scaled + scaled * 1e-15).roundToDouble() / 100;
-    if (value > 0 && rounded == 0) return '0,01 $unit’den az';
-    final number = rounded
-        .toStringAsFixed(2)
-        .replaceFirst(RegExp(r'\.?0+$'), '');
-    return '${number.replaceFirst('.', ',')} $unit';
+    final repository = _mealRepository;
+    final requestId = _calculationRequestId;
+    final additionalPortion = _mealWriteState == _MealWriteState.saved;
+    setState(() => _mealDialogOpen = true);
+    final selection = await showDialog<MealSaveSelection>(
+      context: context,
+      builder: (context) => MealSaveDialog(
+        result: result,
+        today: widget.now().toLocal(),
+        portionLabel: portion,
+        nutritionValues: _buildNutritionValues(result.nutrients),
+        additionalPortion: additionalPortion,
+      ),
+    );
+    if (!mounted) return;
+    setState(() => _mealDialogOpen = false);
+    if (selection == null ||
+        requestId != _calculationRequestId ||
+        !identical(repository, _mealRepository) ||
+        !_canSaveMeal(result)) {
+      return;
+    }
+    try {
+      final random = Random.secure();
+      final entryId = List.generate(
+        16,
+        (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+      ).join();
+      final entry = MealEntry.fromCalculation(
+        result: result,
+        entryId: entryId,
+        recordedAtUtc: widget.now().toUtc(),
+        consumedOnLocal: selection.consumedOnLocal,
+        mealCategory: selection.category,
+      );
+      await _writeMeal(result, entry);
+    } catch (_) {
+      if (mounted && requestId == _calculationRequestId && _canSaveMeal(result)) {
+        setState(() {
+          _mealEntry = null;
+          _mealWriteState = _MealWriteState.failed;
+        });
+      }
+    }
+  }
+
+  Future<void> _writeMeal(NutritionCalculationResult result, MealEntry entry) async {
+    if (_mealWriteState == _MealWriteState.writing || !_canSaveMeal(result)) return;
+    final repository = _mealRepository;
+    setState(() {
+      _mealEntry = entry;
+      _mealWriteState = _MealWriteState.writing;
+    });
+    bool isCurrent() =>
+        mounted && identical(_mealEntry, entry) &&
+        identical(repository, _mealRepository) && _canSaveMeal(result);
+    try {
+      await repository.save(entry);
+      if (!mounted || !identical(repository, _mealRepository)) return;
+      final refreshIntake = entry.consumedOnLocal == localDayKey(widget.now());
+      final showSuccess = isCurrent();
+      if (refreshIntake || showSuccess) {
+        setState(() {
+          if (refreshIntake) _intakeRevision++;
+          if (showSuccess) _mealWriteState = _MealWriteState.saved;
+        });
+      }
+    } catch (_) {
+      if (isCurrent()) setState(() => _mealWriteState = _MealWriteState.failed);
+    }
   }
 
   Widget _buildNutritionValues(NutritionValues values) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text('Enerji: ${_formatNutrient(values.energyKcal, 'kcal')}'),
-      Text('Protein: ${_formatNutrient(values.proteinG, 'g')}'),
-      Text('Toplam karbonhidrat: ${_formatNutrient(values.carbsTotalG, 'g')}'),
-      Text('Yağ: ${_formatNutrient(values.fatG, 'g')}'),
-      Text('Lif: ${_formatNutrient(values.fiberG, 'g')}'),
+      Text('Enerji: ${formatNutrient(values.energyKcal, 'kcal')}'),
+      Text('Protein: ${formatNutrient(values.proteinG, 'g')}'),
+      Text('Toplam karbonhidrat: ${formatNutrient(values.carbsTotalG, 'g')}'),
+      Text('Yağ: ${formatNutrient(values.fatG, 'g')}'),
+      Text('Lif: ${formatNutrient(values.fiberG, 'g')}'),
       Text(
-        'Kullanılabilir karbonhidrat: ${_formatNutrient(values.carbsAvailableG, 'g')}',
+        'Kullanılabilir karbonhidrat: ${formatNutrient(values.carbsAvailableG, 'g')}',
       ),
     ],
   );
@@ -1072,15 +1171,49 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
                   Text('FNDDS kodu: $code'),
                 if (source.fdcId case final id?) Text('FDC kimliği: $id'),
                 Text('Hazırlanış: ${result.preparation}'),
-                Text(_nutritionScopeLabel(result.matchScope)),
+                Text(nutritionScopeLabel(result.matchScope)),
                 Text('Sınırlamalar: ${result.limitations}'),
                 Text('Katalog sürümü: ${result.catalogVersion}'),
                 SelectableText(source.sourceUrl),
               ],
             ),
+            if (_canSaveMeal(result)) ...[
+              const SizedBox(height: 8),
+              _buildMealSaveAction(result, portion),
+            ],
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildMealSaveAction(NutritionCalculationResult result, String portion) {
+    final state = _mealWriteState;
+    final entry = _mealEntry;
+    final message = switch (state) {
+      _MealWriteState.writing => 'Öğün kaydediliyor…',
+      _MealWriteState.saved => 'Öğün kaydedildi',
+      _MealWriteState.failed => 'Öğün kaydedilemedi. Tekrar deneyin.',
+      null => null,
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (message != null)
+          Semantics(liveRegion: true, child: Text(message)),
+        FilledButton.tonal(
+          onPressed: _mealDialogOpen || state == _MealWriteState.writing
+              ? null
+              : state == _MealWriteState.failed && entry != null
+              ? () => _writeMeal(result, entry)
+              : () => _confirmMeal(result, portion),
+          child: Text(switch (state) {
+            _MealWriteState.saved => 'Başka porsiyon kaydet',
+            _MealWriteState.failed => 'Tekrar dene',
+            _ => 'Öğünü kaydet',
+          }),
+        ),
+      ],
     );
   }
 
@@ -1231,6 +1364,9 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
   @override
   void didUpdateWidget(covariant NutriHomeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(widget.mealRepository, oldWidget.mealRepository)) {
+      _clearMealAttempt();
+    }
     if (!identical(widget.profileRepository, oldWidget.profileRepository)) {
       _savedProfile = null;
     }
@@ -1644,6 +1780,13 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
                     const SizedBox(height: 16),
                     DailyGoalsSummary(goals: profile.dailyGoals),
                   ],
+                  const SizedBox(height: 16),
+                  DailyIntakeCard(
+                    repository: _mealRepository,
+                    now: widget.now,
+                    revision: _intakeRevision,
+                    onOpenHistory: _openMealHistory,
+                  ),
                   const SizedBox(height: 28),
                   Text(
                     'Keşfet',
@@ -1714,6 +1857,16 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
         );
       },
     );
+  }
+
+  Future<void> _openMealHistory() async {
+    final repository = _mealRepository;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => MealHistoryScreen(repository: repository),
+      ),
+    );
+    if (mounted) setState(() => _intakeRevision++);
   }
 
   Widget _buildHeader() {
@@ -2071,6 +2224,8 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
   }
 
 }
+
+enum _MealWriteState { writing, saved, failed }
 
 /// Kullanıcıya gösterilebilecek güvenli analiz hatası.
 class _AnalysisRequestException implements Exception {
