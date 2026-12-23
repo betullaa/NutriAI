@@ -9,7 +9,12 @@ import 'package:http_parser/http_parser.dart';
 
 import 'app/theme.dart';
 import 'models/nutrition_models.dart';
+import 'models/user_profile.dart';
+import 'screens/user_profile_screen.dart';
+import 'services/local_user_profile_repository.dart';
 import 'services/nutrition_api.dart';
+import 'services/user_profile_repository.dart';
+import 'widgets/daily_goals_summary.dart';
 
 void main() {
   runApp(const NutriApp());
@@ -34,10 +39,12 @@ class NutriHomeScreen extends StatefulWidget {
     super.key,
     this.httpClient,
     this.imagePicker,
+    this.profileRepository,
   });
 
   final http.Client? httpClient;
   final ImagePicker? imagePicker;
+  final UserProfileRepository? profileRepository;
 
   @override
   State<NutriHomeScreen> createState() => _NutriHomeScreenState();
@@ -52,6 +59,8 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
   static const Color _background = Color(0xFFF9F7FF);
 
   int _selectedIndex = 0;
+  late final _localProfileRepository = LocalUserProfileRepository();
+  UserProfile? _savedProfile;
   late http.Client _httpClient;
   late bool _ownsHttpClient;
   late ImagePicker _imagePicker;
@@ -1222,6 +1231,9 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
   @override
   void didUpdateWidget(covariant NutriHomeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(widget.profileRepository, oldWidget.profileRepository)) {
+      _savedProfile = null;
+    }
     if (widget.httpClient != oldWidget.httpClient) {
       if (_ownsHttpClient) {
         _httpClient.close();
@@ -1556,16 +1568,34 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final profileRepository =
+        widget.profileRepository ?? _localProfileRepository;
     return Scaffold(
       backgroundColor: _background,
       body: SafeArea(
-        child: _selectedIndex == 0
-            ? _buildHome()
-            : _selectedIndex == 1
-                ? _buildAnalyzeScreen()
-                : _selectedIndex == 2
-                    ? _buildChatScreen()
-                    : _buildComingSoon(context),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Visibility(
+              visible: _selectedIndex == 3,
+              maintainState: true,
+              child: UserProfileScreen(
+                key: ObjectKey(profileRepository),
+                repository: profileRepository,
+                savedProfile: _savedProfile,
+                onSavedProfileChanged: (profile) {
+                  setState(() => _savedProfile = profile);
+                },
+              ),
+            ),
+            if (_selectedIndex != 3)
+              switch (_selectedIndex) {
+                0 => _buildHome(),
+                1 => _buildAnalyzeScreen(),
+                _ => _buildChatScreen(),
+              },
+          ],
+        ),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
@@ -1610,6 +1640,10 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
                   _buildHeader(),
                   const SizedBox(height: 24),
                   _buildHero(),
+                  if (_savedProfile case final profile?) ...[
+                    const SizedBox(height: 16),
+                    DailyGoalsSummary(goals: profile.dailyGoals),
+                  ],
                   const SizedBox(height: 28),
                   Text(
                     'Keşfet',
@@ -1724,6 +1758,7 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
   }
 
   Widget _buildHero() {
+    final name = _savedProfile?.displayName;
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
@@ -1737,9 +1772,9 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'MERHABA! 👋',
-            style: TextStyle(
+          Text(
+            name == null ? 'MERHABA! 👋' : 'Merhaba, $name! 👋',
+            style: const TextStyle(
               color: Color(0xFFE9D5FF),
               fontSize: 12,
               fontWeight: FontWeight.w700,
@@ -2035,63 +2070,7 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
     );
   }
 
-  Widget _buildComingSoon(BuildContext context) {
-    const titles = ['Ana Sayfa', 'Yemek Analizi', 'AI Asistan', 'Profil'];
-    const descriptions = [
-      '',
-      'Fotoğraf seçme ve yerel FastAPI analiz ekranı hazır.',
-      'Yapay zekâ sohbet ekranı hazır.',
-      'Profil ve tercihler ekranı sonraki aşamada hazırlanacak.',
-    ];
-    const icons = [
-      Icons.home_rounded,
-      Icons.camera_alt_rounded,
-      Icons.chat_bubble_rounded,
-      Icons.person_rounded,
-    ];
-
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 400),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              CircleAvatar(
-                radius: 36,
-                backgroundColor: const Color(0xFFF3E8FF),
-                child: Icon(icons[_selectedIndex], size: 36, color: _purple),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                titles[_selectedIndex],
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  color: _ink,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                descriptions[_selectedIndex],
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: _muted, height: 1.5),
-              ),
-              const SizedBox(height: 24),
-              OutlinedButton.icon(
-                onPressed: () => _openTab(0),
-                icon: const Icon(Icons.arrow_back_rounded),
-                label: const Text('Ana Sayfaya Dön'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
-
 
 /// Kullanıcıya gösterilebilecek güvenli analiz hatası.
 class _AnalysisRequestException implements Exception {

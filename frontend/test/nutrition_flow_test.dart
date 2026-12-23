@@ -9,6 +9,8 @@ import 'package:http/testing.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:nutri_ai/app/theme.dart';
 import 'package:nutri_ai/main.dart';
+import 'package:nutri_ai/screens/user_profile_screen.dart';
+import 'package:nutri_ai/services/local_user_profile_repository.dart';
 
 typedef Json = Map<String, Object?>;
 
@@ -160,8 +162,14 @@ http.Response _json(Json value, [int status = 200]) => http.Response.bytes(
 );
 
 class _Api {
-  _Api({this.catalogReply, this.analysisReply, this.calculationReply}) {
+  _Api({
+    this.catalogReply,
+    this.analysisReply,
+    this.calculationReply,
+    void Function(http.Request)? inspectRequest,
+  }) {
     client = MockClient((request) async {
+      inspectRequest?.call(request);
       switch (request.url.path) {
         case '/api/food/catalog':
           expect(request.method, 'GET');
@@ -197,9 +205,37 @@ class _Api {
   int analysisCalls = 0;
 }
 
+final class _StoredPrivacyFixture implements UserProfileRecordStore {
+  const _StoredPrivacyFixture({this.containsProfile = true});
+
+  final bool containsProfile;
+
+  @override
+  Future<String?> read() async => containsProfile
+      ? jsonEncode({
+          'profile_id': 'synthetic-private-id',
+          'schema_version': 2,
+          'display_name': 'SyntheticPrivateName',
+          'daily_goals': {'energy_kcal': 927.625},
+        })
+      : null;
+
+  @override
+  Future<void> write(String json) async => fail('Beklenmeyen profil yazımı.');
+
+  @override
+  Future<void> remove() async => fail('Beklenmeyen profil silme işlemi.');
+}
+
 Widget _app(_Api api, _Picker picker) => MaterialApp(
   theme: NutriTheme.lightTheme,
-  home: NutriHomeScreen(httpClient: api.client, imagePicker: picker),
+  home: NutriHomeScreen(
+    httpClient: api.client,
+    imagePicker: picker,
+    profileRepository: LocalUserProfileRepository.withStore(
+      const _StoredPrivacyFixture(containsProfile: false),
+    ),
+  ),
 );
 
 Finder _label(String label) => find.text(label);
@@ -1828,7 +1864,7 @@ void _integrationRegressionTests() {
         expect(_label(_loading), findsOneWidget);
         await _tab(tester, 'Profil');
         expect(
-          _label('Profil ve tercihler ekranı sonraki aşamada hazırlanacak.'),
+          find.byType(UserProfileScreen),
           findsOneWidget,
         );
         final analysisTab = find.descendant(
@@ -1922,6 +1958,80 @@ void _integrationRegressionTests() {
                 : _json({'detail': 'Mock failure'}, 500);
           }),
         );
+      },
+    );
+
+    testWidgets(
+      'yerel kullanıcı profili analiz hesaplama veya sohbet isteklerine eklenmez',
+      (tester) async {
+        final paths = <String>[];
+        void inspect(http.Request request) {
+          paths.add(request.url.path);
+          final body = utf8.decode(request.bodyBytes, allowMalformed: true);
+          for (final privateValue in [
+            'synthetic-private-id',
+            'SyntheticPrivateName',
+            '927.625',
+            'daily_goals',
+          ]) {
+            expect(body, isNot(contains(privateValue)));
+            expect(request.url.toString(), isNot(contains(privateValue)));
+            expect(request.headers.toString(), isNot(contains(privateValue)));
+          }
+          if (request.url.path == '/api/food/analyze') {
+            final fieldNames = RegExp(r'\bname="([^"]+)"')
+                .allMatches(body)
+                .map((match) => match.group(1));
+            expect(fieldNames, ['image']);
+          }
+        }
+
+        final api = _Api(
+          inspectRequest: inspect,
+          calculationReply: (payload) async => _json(_calculated(payload)),
+        );
+        await http.runWithClient(
+          () async {
+            await tester.pumpWidget(MaterialApp(
+              theme: NutriTheme.lightTheme,
+              home: NutriHomeScreen(
+                httpClient: api.client,
+                imagePicker: _Picker(),
+                profileRepository: LocalUserProfileRepository.withStore(
+                  const _StoredPrivacyFixture(),
+                ),
+              ),
+            ));
+            await tester.pumpAndSettle();
+            expect(find.text('Merhaba, SyntheticPrivateName! 👋'), findsOneWidget);
+            await _tab(tester, 'Analiz');
+            await _choosePhoto(tester);
+            await _analyze(tester);
+            await _approveDraft(tester, grams: '150');
+            await _calculate(tester);
+            expect(api.calculationRequests.single, {
+              'profile_id': 'baklava_usda_mixed_nuts',
+              'portion_g': 150,
+              'confirmed': true,
+            });
+            await _tab(tester, 'Sohbet');
+            await tester.enterText(find.byType(TextField), 'Sentetik soru');
+            await tester.pump();
+            await _tap(tester, find.byTooltip('Mesaj gönder'));
+            expect(find.text('Sentetik yanıt'), findsOneWidget);
+          },
+          () => MockClient((request) async {
+            inspect(request);
+            expect(jsonDecode(request.body), {'message': 'Sentetik soru', 'history': []});
+            return _json({'reply': 'Sentetik yanıt'});
+          }),
+        );
+        expect(paths, [
+          '/api/food/analyze',
+          '/api/food/catalog',
+          '/api/food/nutrition/calculate',
+          '/api/chat/send',
+        ]);
       },
     );
 
