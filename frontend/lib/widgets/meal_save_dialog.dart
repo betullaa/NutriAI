@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app/local_day.dart';
+import '../app/theme.dart';
 import '../models/meal_entry.dart';
 import '../models/nutrition_models.dart';
 
@@ -62,7 +63,13 @@ class _MealSaveDialogState extends State<MealSaveDialog> {
   @override
   Widget build(BuildContext context) {
     final result = widget.result;
+    final theme = Theme.of(context);
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: NutriSpacing.md,
+        vertical: NutriSpacing.lg,
+      ),
+      constraints: const BoxConstraints(maxWidth: 520),
       title: Text(
         widget.additionalPortion
             ? 'Başka porsiyonu kaydet'
@@ -70,23 +77,38 @@ class _MealSaveDialogState extends State<MealSaveDialog> {
       ),
       scrollable: true,
       content: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('Yemek: ${result.foodNameTr}'),
+          Text(
+            'Yemek: ${result.foodNameTr}',
+            style: theme.textTheme.titleLarge,
+          ),
           Text('Besin profili: ${result.profileNameTr}'),
-          Text('Porsiyon: ${widget.portionLabel} g'),
-          const SizedBox(height: 8),
-          widget.nutritionValues,
-          const SizedBox(height: 8),
+          Text(
+            'Porsiyon: ${widget.portionLabel} g',
+            style: theme.textTheme.titleMedium,
+          ),
+          const SizedBox(height: NutriSpacing.md),
+          Container(
+            padding: const EdgeInsets.all(NutriSpacing.md),
+            decoration: BoxDecoration(
+              color: NutriColors.surfaceVariant,
+              borderRadius: NutriRadius.mdAll,
+            ),
+            child: widget.nutritionValues,
+          ),
+          const SizedBox(height: NutriSpacing.md),
           OutlinedButton.icon(
             onPressed: _chooseDay,
             icon: const Icon(Icons.calendar_today_outlined),
-            label: Text('Tüketim tarihi: $_dayKey'),
+            label: Text('Tüketim tarihi: ${turkishDay(_dayKey)}'),
           ),
+          const SizedBox(height: NutriSpacing.sm),
           DropdownButtonFormField<MealCategory?>(
             initialValue: null,
             isExpanded: true,
+            itemHeight: null,
             decoration: const InputDecoration(labelText: 'Öğün kategorisi'),
             items: const [
               DropdownMenuItem(value: null, child: Text('Belirtilmedi')),

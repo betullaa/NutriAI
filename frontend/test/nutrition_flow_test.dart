@@ -239,6 +239,9 @@ Widget _app(
   DateTime Function() now = DateTime.now,
 }) => MaterialApp(
   theme: NutriTheme.lightTheme,
+  locale: NutriApp.locale,
+  supportedLocales: NutriApp.supportedLocales,
+  localizationsDelegates: NutriApp.localizationDelegates,
   home: NutriHomeScreen(
     httpClient: api.client,
     imagePicker: picker,
@@ -649,6 +652,116 @@ void main() {
   _mealSaveTests();
   _nutritionSafetyTests();
   _integrationRegressionTests();
+  _analysisPresentationTests();
+}
+
+void _analysisPresentationTests() {
+  for (final (width, scale) in [
+    for (final width in [320.0, 360.0, 390.0, 768.0, 1120.0, 1920.0])
+      for (final scale in [1.0, 2.0]) (width, scale),
+  ]) {
+    testWidgets('analiz yerleşimi: genişlik $width / metin ölçeği $scale', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 760);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      const food = 'Fıstıklı ve cevizli yöresel el açması şerbetli baklava';
+      const profile =
+          'Antep fıstığı ve cevizle hazırlanmış geleneksel porsiyon için örnek kaynak profili';
+      final api = _Api(
+        catalogReply: () async => _json(_catalog()..['foods'] = [
+          _baklava()
+            ..['name_tr'] = food
+            ..['profiles'] = [_profile()..['name_tr'] = profile],
+        ]),
+        calculationReply: (request) async => _json(_calculated(request)
+          ..['food_name_tr'] = food
+          ..['profile_name_tr'] = profile),
+      );
+      final meals = _MealRepositorySpy();
+      await _open(
+        tester,
+        api,
+        _Picker(),
+        meals: meals,
+        now: () => DateTime(2026, 12, 21, 13),
+      );
+      final photo = find.byKey(const ValueKey('analysis-photo-card'));
+      expect(tester.getSize(photo).width, lessThanOrEqualTo(768));
+      final center = tester.getCenter(photo);
+      expect(center.dx, closeTo(width / 2, 1));
+      expect(find.text('Henüz fotoğraf seçilmedi'), findsOneWidget);
+      expect(find.text('Besin değerleri sonucu'), findsNothing);
+      Future<void> tapLaidOut(Finder finder) async {
+        await tester.ensureVisible(finder);
+        await tester.pump();
+        await tester.tap(finder);
+        await tester.pumpAndSettle();
+      }
+      await tapLaidOut(_label(_manual));
+      await tapLaidOut(_food('baklava'));
+      expect(tester.widget<ListTile>(_food('baklava')).selected, isTrue);
+      expect(find.bySemanticsLabel(RegExp('Seçili yemek')), findsWidgets);
+      await tapLaidOut(_label(_confirm));
+      expect(find.text(food), findsOneWidget);
+      await tapLaidOut(_profilePicker);
+      await tapLaidOut(find.text(profile).last);
+      await _enterPortion(tester, '150');
+      await tapLaidOut(_approval);
+      await tapLaidOut(_label(_calculateLabel));
+      expect(_resultLabel(food), findsOneWidget);
+      expect(_resultLabel(profile), findsOneWidget);
+      expect(_resultLabel('Enerji: 660 kcal'), findsOneWidget);
+      expect(_resultLabel('Kullanılabilir karbonhidrat: Veri yok'), findsOneWidget);
+      await tapLaidOut(_resultLabel('100 g referans değerleri'));
+      expect(_resultLabel('Enerji: 440 kcal'), findsOneWidget);
+      expect(
+        tester.getTopLeft(_resultLabel('Enerji: 440 kcal')).dx,
+        closeTo(tester.getTopLeft(_resultLabel('Tahmini besin değerleri')).dx, 1),
+      );
+      expect(find.text('Öğünü kaydet'), findsOneWidget);
+      await tapLaidOut(_label('Öğünü kaydet'));
+      final dialog = find.byType(MealSaveDialog);
+      Finder inDialog(String text) =>
+          find.descendant(of: dialog, matching: _label(text));
+      expect(inDialog('Yemek: $food'), findsOneWidget);
+      expect(inDialog('Besin profili: $profile'), findsOneWidget);
+      expect(inDialog('Porsiyon: 150 g'), findsOneWidget);
+      const dayLabel = 'Tüketim tarihi: 21 Aralık 2026';
+      await tapLaidOut(inDialog(dayLabel));
+      final picker = find.byType(DatePickerDialog);
+      expect(picker, findsOneWidget);
+      final strings = MaterialLocalizations.of(tester.element(picker));
+      expect(strings.firstDayOfWeekIndex, 1);
+      expect(find.textContaining('Aralık 2026'), findsWidgets);
+      await tapLaidOut(find.byTooltip(strings.inputDateModeButtonLabel));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 200);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      final input = find.descendant(of: picker, matching: find.byType(TextField));
+      final select = find.descendant(of: picker, matching: _label('Seç'));
+      expect(
+        tester.widget<TextField>(input).decoration?.hintText,
+        'gg.aa.yyyy',
+      );
+      await tester.enterText(input, '12/20/2026');
+      await tapLaidOut(select);
+      expect(find.text('Geçersiz biçim.'), findsOneWidget);
+      await tester.enterText(input, '20.12.2026');
+      await tapLaidOut(select);
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      expect(inDialog('Tüketim tarihi: 20 Aralık 2026'), findsOneWidget);
+      await tapLaidOut(inDialog('Kaydet'));
+      expect(meals.saved.single.consumedOnLocal, '2026-12-20');
+      expect(meals.saved.single.mealCategory, isNull);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
 
 const _portionApproval = 'Seçtiğim besin profilini ve gramajı onaylıyorum.';

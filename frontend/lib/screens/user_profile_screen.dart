@@ -2,10 +2,13 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../app/theme.dart';
 import '../models/daily_nutrition_goals.dart';
 import '../models/user_profile.dart';
 import '../services/user_profile_repository.dart';
 import '../widgets/daily_goals_summary.dart';
+import '../widgets/design_components.dart';
+import 'home_overview.dart';
 
 class UserProfileScreen extends StatefulWidget {
   const UserProfileScreen({
@@ -26,6 +29,7 @@ class UserProfileScreen extends StatefulWidget {
 class _UserProfileScreenState extends State<UserProfileScreen> {
   final _formKey = GlobalKey<FormState>();
   final _displayName = TextEditingController();
+  final _energyFocus = FocusNode();
   final _goalControllers = {
     for (final nutrient in DailyNutrient.values)
       nutrient: TextEditingController(),
@@ -46,6 +50,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   @override
   void dispose() {
     _displayName.dispose();
+    _energyFocus.dispose();
     for (final controller in _goalControllers.values) {
       controller.dispose();
     }
@@ -85,7 +90,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     }
   }
 
-  void _edit() {
+  void _edit({bool focusGoals = false}) {
     final profile = widget.savedProfile;
     _displayName.text = profile?.displayName ?? '';
     for (final entry in _goalControllers.entries) {
@@ -97,6 +102,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       _error = null;
       _notice = null;
     });
+    if (focusGoals) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _editing && !_busy) _energyFocus.requestFocus();
+      });
+    }
   }
 
   void _closeEditor() {
@@ -166,29 +176,43 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       double.tryParse(input.trim().replaceAll(',', '.'));
 
   static const _goalContext =
-      'Yalnızca uzmanının belirlediği hedefleri gir. Uygulama hedef önermez.';
+      'Hedefler isteğe bağlıdır. Yalnızca uzmanının belirlediği hedefleri gir. '
+      'Uygulama hedef önermez.';
 
-  Widget _errorMessage(String message) => Semantics(
-    liveRegion: true,
-    child: Text(
-      message,
-      style: TextStyle(color: Theme.of(context).colorScheme.error),
-    ),
-  );
+  Widget _errorMessage(String message) =>
+      NutriStatusMessage(status: NutriStatus.error, message: message);
 
   Future<void> _confirmDeletion({bool unreadable = false}) async {
     if (_busy) return;
     setState(() => _busy = true);
+    var submitted = false;
     try {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
+          scrollable: true,
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: NutriSpacing.md,
+            vertical: NutriSpacing.lg,
+          ),
+          constraints: const BoxConstraints(maxWidth: 520),
           title: Text(
             unreadable ? 'Profil sıfırlansın mı?' : 'Profil silinsin mi?',
           ),
-          content: const Text(
-            'Bu cihazdaki profil kaydı kalıcı olarak silinecek. Öğün geçmişi korunur. '
-            'Onu kaldırmak için Beslenme geçmişi ekranındaki Tüm geçmişi sil seçeneğini kullanın.',
+          content: const Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Bu cihazdaki profil kaydı kalıcı olarak silinecek. Öğün geçmişi korunur. '
+                'Onu kaldırmak için Beslenme geçmişi ekranındaki Tüm geçmişi sil seçeneğini kullanın.',
+              ),
+              SizedBox(height: NutriSpacing.sm),
+              NutriStatusMessage(
+                status: NutriStatus.error,
+                message: 'Bu işlem geri alınamaz.',
+              ),
+            ],
           ),
           actions: [
             TextButton(
@@ -196,7 +220,15 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               child: const Text('Vazgeç'),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(context, true),
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+                foregroundColor: Theme.of(context).colorScheme.onError,
+              ),
+              onPressed: () {
+                if (submitted) return;
+                submitted = true;
+                Navigator.pop(context, true);
+              },
               child: const Text('Kaydı sil'),
             ),
           ],
@@ -232,15 +264,25 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     final notice = _notice;
     final profile = widget.savedProfile;
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(
+        NutriSpacing.md,
+        NutriSpacing.md,
+        NutriSpacing.md,
+        NutriSpacing.lg,
+      ),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
+          constraints: const BoxConstraints(
+            maxWidth: HomeOverview.maxContentWidth,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Profil', style: theme.textTheme.headlineSmall),
-              const SizedBox(height: 16),
+              Semantics(
+                header: true,
+                child: Text('Profil', style: theme.textTheme.displaySmall),
+              ),
+              const SizedBox(height: NutriSpacing.md),
               if (_busy) ...[
                 LinearProgressIndicator(
                   semanticsLabel: _editing
@@ -276,52 +318,18 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                   ],
                 )
               else if (!_busy)
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          profile == null
-                              ? 'Henüz profil oluşturulmadı.'
-                              : profile.displayName ?? 'Görünen ad eklenmedi.',
-                          style: theme.textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 12),
-                        FilledButton(
-                          onPressed: _edit,
-                          child: Text(
-                            profile == null ? 'Profil oluştur' : 'Düzenle',
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                _buildSummary(profile),
               if (!_busy && !_editing && profile != null) ...[
                 const SizedBox(height: 16),
                 DailyGoalsSummary(
                   goals: profile.dailyGoals,
                   description: _goalContext,
+                  compact: true,
+                  onEdit: () => _edit(focusGoals: true),
                 ),
               ],
-              if (!_busy && profile != null)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    onPressed: _confirmDeletion,
-                    style: TextButton.styleFrom(
-                      foregroundColor: theme.colorScheme.error,
-                    ),
-                    child: const Text('Profili sil'),
-                  ),
-                ),
-              const SizedBox(height: 16),
-              const Text(
-                'Profil bu cihazda saklanır. Yerel depolama şifreleme garantisi '
-                'vermez. Tarayıcı verilerini temizlersen profilin silinebilir.',
-              ),
+              const SizedBox(height: NutriSpacing.md),
+              _buildPrivacy(canDelete: profile != null && !_busy),
             ],
           ),
         ),
@@ -329,63 +337,143 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     );
   }
 
+  Widget _profileCard(List<Widget> children) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(NutriSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    ),
+  );
+
+  Widget _buildSummary(UserProfile? profile) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return _profileCard([
+      Row(
+        children: [
+          ExcludeSemantics(
+            child: CircleAvatar(
+              radius: 24,
+              backgroundColor: colors.primaryContainer,
+              foregroundColor: colors.onPrimaryContainer,
+              child: const Icon(Icons.person_outline_rounded),
+            ),
+          ),
+          const SizedBox(width: NutriSpacing.sm),
+          Expanded(
+            child: Text(
+              profile == null
+                  ? 'Henüz profil oluşturulmadı.'
+                  : profile.displayName ?? 'Görünen ad eklenmedi.',
+              style: theme.textTheme.titleLarge,
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: NutriSpacing.md),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: FilledButton(
+          onPressed: _edit,
+          child: Text(profile == null ? 'Profil oluştur' : 'Düzenle'),
+        ),
+      ),
+    ]);
+  }
+
+  Widget _buildPrivacy({required bool canDelete}) => _profileCard([
+    const NutriSectionHeading('Gizlilik ve veri yönetimi'),
+    const SizedBox(height: NutriSpacing.sm),
+    const Text(
+      'Profil bu cihazda saklanır. Yerel depolama şifreleme garantisi '
+      'vermez. Tarayıcı verilerini temizlersen profilin silinebilir.',
+    ),
+    if (canDelete) ...[
+      const SizedBox(height: NutriSpacing.sm),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: OutlinedButton.icon(
+          onPressed: _confirmDeletion,
+          icon: const Icon(Icons.delete_outline_rounded),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: Theme.of(context).colorScheme.error,
+          ),
+          label: const Text('Profili sil'),
+        ),
+      ),
+    ],
+  ]);
+
   Widget _buildEditor() => Form(
     key: _formKey,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        TextFormField(
-          key: const ValueKey('profile-display-name'),
-          controller: _displayName,
-          enabled: !_busy,
-          decoration: const InputDecoration(
-            labelText: 'Görünen ad (isteğe bağlı)',
-          ),
-          textInputAction: TextInputAction.next,
-          validator: (value) =>
-              (value ?? '').trim().runes.length >
-                  UserProfile.maxDisplayNameLength
-              ? 'En fazla ${UserProfile.maxDisplayNameLength} karakter gir.'
-              : null,
-        ),
-        const SizedBox(height: 20),
-        Text(
-          'Günlük beslenme hedefleri',
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        const Text(_goalContext),
-        const Text('Boş veya sıfır değerli alanlar etkin hedef sayılmaz.'),
-        for (final entry in _goalControllers.entries) ...[
-          const SizedBox(height: 8),
+        _profileCard([
+          const NutriSectionHeading('Profil bilgisi'),
+          const SizedBox(height: NutriSpacing.sm),
           TextFormField(
-            key: ValueKey(entry.key),
-            controller: entry.value,
+            key: const ValueKey('profile-display-name'),
+            controller: _displayName,
             enabled: !_busy,
-            decoration: InputDecoration(labelText: dailyGoalLabel(entry.key)),
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            textInputAction: entry.key == DailyNutrient.fiber
-                ? TextInputAction.done
-                : TextInputAction.next,
-            onFieldSubmitted: entry.key == DailyNutrient.fiber
-                ? (_) => _save()
+            decoration: const InputDecoration(
+              labelText: 'Görünen ad (isteğe bağlı)',
+            ),
+            textInputAction: TextInputAction.next,
+            validator: (value) =>
+                (value ?? '').trim().runes.length >
+                    UserProfile.maxDisplayNameLength
+                ? 'En fazla ${UserProfile.maxDisplayNameLength} karakter gir.'
                 : null,
-            validator: (input) {
-              if (input == null || input.trim().isEmpty) return null;
-              final value = _parseGoal(input);
-              if (value == null || !value.isFinite || value < 0) {
-                return 'Sıfır veya pozitif, sonlu bir sayı gir.';
-              }
-              return null;
-            },
           ),
-        ],
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton(
-            onPressed: _busy ? null : _clearGoalFields,
-            child: const Text('Hedef alanlarını temizle'),
+        ]),
+        const SizedBox(height: NutriSpacing.md),
+        _profileCard([
+          const NutriSectionHeading(
+            'Günlük beslenme hedefleri',
+            description: _goalContext,
           ),
-        ),
+          const SizedBox(height: NutriSpacing.sm),
+          const Text('Boş veya sıfır değerli alanlar etkin hedef sayılmaz.'),
+          for (final entry in _goalControllers.entries) ...[
+            const SizedBox(height: NutriSpacing.sm),
+            TextFormField(
+              key: ValueKey(entry.key),
+              focusNode: entry.key == DailyNutrient.energy
+                  ? _energyFocus
+                  : null,
+              controller: entry.value,
+              enabled: !_busy,
+              decoration: InputDecoration(labelText: dailyGoalLabel(entry.key)),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              textInputAction: entry.key == DailyNutrient.fiber
+                  ? TextInputAction.done
+                  : TextInputAction.next,
+              onFieldSubmitted: entry.key == DailyNutrient.fiber
+                  ? (_) => _save()
+                  : null,
+              validator: (input) {
+                if (input == null || input.trim().isEmpty) return null;
+                final value = _parseGoal(input);
+                if (value == null || !value.isFinite || value < 0) {
+                  return 'Sıfır veya pozitif, sonlu bir sayı gir.';
+                }
+                return null;
+              },
+            ),
+          ],
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: _busy ? null : _clearGoalFields,
+              child: const Text('Hedef alanlarını temizle'),
+            ),
+          ),
+        ]),
         if (_error case final message?) _errorMessage(message),
         const SizedBox(height: 12),
         Wrap(

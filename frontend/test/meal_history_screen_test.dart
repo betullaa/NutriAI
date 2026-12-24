@@ -160,6 +160,9 @@ class _ImagePicker extends ImagePicker {
 
 Widget _screen(MealRepository repository) => MaterialApp(
   theme: NutriTheme.lightTheme,
+  locale: NutriApp.locale,
+  supportedLocales: NutriApp.supportedLocales,
+  localizationsDelegates: NutriApp.localizationDelegates,
   home: MealHistoryScreen(repository: repository),
 );
 
@@ -300,6 +303,17 @@ void main() {
     expect(find.text('Bugünkü kayıt'), findsOneWidget);
     expect(find.text('Dünkü kayıt'), findsNothing);
     await _tap(tester, 'Tarih seç');
+    final picker = find.byType(DatePickerDialog);
+    final strings = MaterialLocalizations.of(tester.element(picker));
+    expect(strings.firstDayOfWeekIndex, 1);
+    expect(strings.narrowWeekdays, contains('Ç'));
+    expect(
+      find.descendant(
+        of: picker,
+        matching: find.text(strings.formatMonthYear(today)),
+      ),
+      findsOneWidget,
+    );
     expect(
       tester.widget<DatePickerDialog>(find.byType(DatePickerDialog)).lastDate,
       today,
@@ -323,9 +337,11 @@ void main() {
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(300, 580);
+    tester.view.physicalSize = const Size(320, 720);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     final repository = _Repository();
     final name = 'Fıstıklı Çıtır Börek ve Öğle Yemeği ' * 4;
     await repository.save(_meal('test-1', name));
@@ -358,6 +374,34 @@ void main() {
     ]) {
       expect(find.text(label), findsOneWidget);
     }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('masaüstünde geçmiş başlığı ve liste 768 pikselde hizalanır', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1120, 850);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final repository = _Repository();
+    for (var index = 0; index < 24; index++) {
+      await repository.save(_meal('meal-$index', 'Kayıt $index'));
+    }
+    await tester.pumpWidget(_screen(repository));
+    await tester.pumpAndSettle();
+    final list = find.byType(CustomScrollView);
+    expect(tester.getSize(list).width, 768);
+    expect(tester.getCenter(list).dx, 560);
+    expect(find.text('21 Aralık 2026'), findsOneWidget);
+    expect(find.byTooltip('Öğünü sil: Kayıt 0'), findsOneWidget);
+    expect(find.text('Kayıt 9'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('Kayıt 9'),
+      480,
+      scrollable: find.byType(Scrollable),
+    );
+    expect(find.text('Kayıt 9'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

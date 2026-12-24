@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
@@ -14,6 +15,7 @@ import 'app/theme.dart';
 import 'models/meal_entry.dart';
 import 'models/nutrition_models.dart';
 import 'models/user_profile.dart';
+import 'screens/assistant_chat_screen.dart';
 import 'screens/home_overview.dart';
 import 'screens/meal_history_screen.dart';
 import 'screens/user_profile_screen.dart';
@@ -24,6 +26,7 @@ import 'services/nutrition_api.dart';
 import 'services/user_profile_repository.dart';
 import 'widgets/daily_goals_summary.dart';
 import 'widgets/daily_intake_card.dart';
+import 'widgets/design_components.dart';
 import 'widgets/meal_save_dialog.dart';
 
 void main() {
@@ -33,10 +36,17 @@ void main() {
 class NutriApp extends StatelessWidget {
   const NutriApp({super.key});
 
+  static const locale = Locale('tr', 'TR');
+  static const supportedLocales = [locale];
+  static const localizationDelegates = GlobalMaterialLocalizations.delegates;
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'NutriAI',
+      locale: locale,
+      supportedLocales: supportedLocales,
+      localizationsDelegates: localizationDelegates,
       debugShowCheckedModeBanner: false,
       theme: NutriTheme.lightTheme,
       home: const NutriHomeScreen(),
@@ -414,35 +424,21 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
   Widget _buildStatusCard({
     required IconData icon,
     required Color background,
-    required Color accent,
+    required NutriStatus status,
     required String title,
     required String message,
   }) {
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(NutriSpacing.md),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: NutriRadius.lgAll,
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: accent),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title,
-                    style: TextStyle(
-                        color: accent, fontSize: 17, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 6),
-                Text(message,
-                    style: const TextStyle(color: _ink, fontSize: 13, height: 1.5)),
-              ],
-            ),
-          ),
-        ],
+      child: NutriStatusMessage(
+        status: status,
+        icon: icon,
+        title: title,
+        message: message,
       ),
     );
   }
@@ -457,8 +453,8 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
       case 'not_food':
         return _buildStatusCard(
           icon: Icons.no_food_outlined,
-          background: const Color(0xFFF3E8FF),
-          accent: _purple,
+          background: NutriColors.primarySurface,
+          status: NutriStatus.empty,
           title: 'Yemek algılanmadı',
           message: serverMessage ??
               'Bu fotoğrafta yiyecek veya içecek algılanmadı. '
@@ -467,8 +463,8 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
       case 'uncertain':
         return _buildStatusCard(
           icon: Icons.help_outline_rounded,
-          background: const Color(0xFFFFF9DF),
-          accent: const Color(0xFF9A6B00),
+          background: NutriColors.accentSurface,
+          status: NutriStatus.warning,
           title: 'Sonuç belirsiz',
           message: serverMessage ??
               'Fotoğraftaki yemek güvenilir şekilde belirlenemedi. '
@@ -477,8 +473,8 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
       case 'error':
         return _buildStatusCard(
           icon: Icons.error_outline_rounded,
-          background: const Color(0xFFFFF0EF),
-          accent: const Color(0xFF9C2424),
+          background: NutriColors.errorSurface,
+          status: NutriStatus.error,
           title: 'Analiz gerçekleştirilemedi',
           message: serverMessage ??
               'Analiz sırasında bir sorun oluştu. Lütfen tekrar dene.',
@@ -487,8 +483,8 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
         // Status yok ve is_placeholder true: nedeni kesin bilinmiyor.
         return _buildStatusCard(
           icon: Icons.info_outline_rounded,
-          background: const Color(0xFFF3E8FF),
-          accent: _purple,
+          background: NutriColors.primarySurface,
+          status: NutriStatus.empty,
           title: 'Sonuç kullanılamıyor',
           message: serverMessage ??
               'Bu analizde gerçek bir yemek tahmini üretilemedi. '
@@ -497,8 +493,8 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
       case 'unknown':
         return _buildStatusCard(
           icon: Icons.info_outline_rounded,
-          background: const Color(0xFFFFF9DF),
-          accent: const Color(0xFF9A6B00),
+          background: NutriColors.accentSurface,
+          status: NutriStatus.warning,
           title: 'Sonuç kullanılamıyor',
           message: 'Sunucudan tanınmayan bir sonuç durumu alındı. '
               'Lütfen tekrar dene.',
@@ -548,7 +544,7 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
                   children: [
                     Expanded(
                       child: Text(item.name,
-                          style: const TextStyle(color: _ink)),
+                          style: Theme.of(context).textTheme.bodyMedium),
                     ),
                     if (hasMeasuredScore)
                       Text(
@@ -809,6 +805,8 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        const NutriSectionHeading('Yemek onayı'),
+        const SizedBox(height: NutriSpacing.sm),
         OutlinedButton.icon(
           onPressed: catalogActionsBlocked || mode == _FoodSelectionMode.manual
               ? null
@@ -866,16 +864,6 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
           const SizedBox(height: 12),
           _buildFoodSelectionPanel(mode, suggestedClasses),
         ],
-        if (confirmed != null &&
-            confirmed.nutritionAvailable &&
-            confirmed.profiles.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          _buildNutritionProfileForm(confirmed),
-        ],
-        if (_nutritionResult case final result?) ...[
-          const SizedBox(height: 12),
-          _buildNutritionResult(result),
-        ],
       ],
     );
   }
@@ -892,23 +880,21 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Besin profili',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
+            const NutriSectionHeading('Besin profili ve gramaj'),
+            const SizedBox(height: NutriSpacing.sm),
             DropdownButton<NutritionProfile>(
               key: const ValueKey('nutrition-profile-picker'),
               isExpanded: true,
+              itemHeight: null,
               value: profile,
               hint: const Text('Besin profili seç'),
               items: [
                 for (final option in food.profiles)
                   DropdownMenuItem(
                     value: option,
-                    child: Text(
-                      option.nameTr,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: NutriSpacing.sm),
+                      child: Text(option.nameTr),
                     ),
                   ),
               ],
@@ -994,19 +980,13 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
             if (_isCalculatingNutrition) ...[
               const SizedBox(height: 8),
               const LinearProgressIndicator(),
-              Semantics(
-                liveRegion: true,
-                child: const Text('Besin değerleri hesaplanıyor…'),
+              const NutriStatusMessage(
+                status: NutriStatus.loading,
+                message: 'Besin değerleri hesaplanıyor…',
               ),
             ],
             if (_calculationError case final error?)
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  error,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ),
+              NutriStatusMessage(status: NutriStatus.error, message: error),
             if (_calculationError != null && _canCalculateNutrition)
               TextButton(
                 onPressed: _calculateNutrition,
@@ -1150,14 +1130,20 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
             Text(result.profileNameTr),
             Text('Porsiyon: $portion g'),
             const SizedBox(height: 8),
-            _buildNutritionValues(result.nutrients),
+            _buildPortionValues(result.nutrients),
             const SizedBox(height: 8),
             Text(result.estimateNote),
             ExpansionTile(
               tilePadding: EdgeInsets.zero,
               title: Text('${result.referenceBasisG} g referans değerleri'),
+              expandedAlignment: AlignmentDirectional.centerStart,
               expandedCrossAxisAlignment: CrossAxisAlignment.start,
-              children: [_buildNutritionValues(result.referenceNutrients)],
+              children: [
+                SizedBox(
+                  width: double.infinity,
+                  child: _buildNutritionValues(result.referenceNutrients),
+                ),
+              ],
             ),
             ExpansionTile(
               tilePadding: EdgeInsets.zero,
@@ -1184,6 +1170,55 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildPortionValues(NutritionValues values) {
+    final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        NutrientValueLine(
+          label: 'Enerji',
+          value: values.energyKcal,
+          unit: 'kcal',
+          emphasized: true,
+        ),
+        const SizedBox(height: NutriSpacing.sm),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth >= 264 * textScale
+                ? (constraints.maxWidth - NutriSpacing.sm) / 2
+                : constraints.maxWidth;
+            return Wrap(
+              spacing: NutriSpacing.sm,
+              runSpacing: NutriSpacing.sm,
+              children: [
+                for (final (label, value) in [
+                  ('Protein', values.proteinG),
+                  ('Toplam karbonhidrat', values.carbsTotalG),
+                  ('Yağ', values.fatG),
+                  ('Lif', values.fiberG),
+                ])
+                  Container(
+                    width: width,
+                    padding: const EdgeInsets.symmetric(horizontal: NutriSpacing.sm),
+                    decoration: BoxDecoration(
+                      color: NutriColors.surfaceVariant,
+                      borderRadius: NutriRadius.mdAll,
+                    ),
+                    child: NutrientValueLine(label: label, value: value, unit: 'g'),
+                  ),
+              ],
+            );
+          },
+        ),
+        NutrientValueLine(
+          label: 'Kullanılabilir karbonhidrat',
+          value: values.carbsAvailableG,
+          unit: 'g',
+        ),
+      ],
     );
   }
 
@@ -1236,6 +1271,27 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
           ];
     final candidate = _foodCandidate;
 
+    Widget foodTile(CatalogFood food) {
+      final selected = candidate?.foodId == food.foodId;
+      return ListTile(
+        key: ValueKey('nutrition-food-${food.foodId}'),
+        title: Text(food.nameTr),
+        subtitle: Text(_profileAvailability(food)),
+        selected: selected,
+        selectedTileColor: NutriColors.primarySurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: NutriRadius.mdAll,
+          side: BorderSide(
+            color: selected ? NutriColors.primary : NutriColors.border,
+          ),
+        ),
+        trailing: selected
+            ? const Icon(Icons.check_circle_outline, semanticLabel: 'Seçili yemek')
+            : null,
+        onTap: () => setState(() => _foodCandidate = food),
+      );
+    }
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -1277,6 +1333,8 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
                         : 'Katalogda eşleşen öneri bulunamadı. Manuel yemek seçebilirsiniz.',
                   ),
                 )
+              else if (foods.length <= 4)
+                ...foods.map(foodTile)
               else
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxHeight: 280),
@@ -1284,18 +1342,7 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
                     primary: false,
                     shrinkWrap: true,
                     itemCount: foods.length,
-                    itemBuilder: (context, index) {
-                      final food = foods[index];
-                      final selected = candidate?.foodId == food.foodId;
-                      return ListTile(
-                        key: ValueKey('nutrition-food-${food.foodId}'),
-                        title: Text(food.nameTr),
-                        subtitle: Text(_profileAvailability(food)),
-                        selected: selected,
-                        trailing: selected ? const Icon(Icons.check) : null,
-                        onTap: () => setState(() => _foodCandidate = food),
-                      );
-                    },
+                    itemBuilder: (context, index) => foodTile(foods[index]),
                   ),
                 ),
               if (candidate != null) Text('Seçilen yemek: ${candidate.nameTr}'),
@@ -1469,234 +1516,20 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
         _chatError = 'Mesaj gönderilemedi. FastAPI ve Ollama açık mı? '
             'Bağlantını kontrol edip yeniden dene.';
       });
+      _scrollChatToBottom();
     } finally {
       if (mounted) setState(() => _isSendingChat = false);
     }
   }
 
-  Widget _buildChatBubble(Map<String, String> item) {
-    final isUser = item['role'] == 'user';
-    return Align(
-      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440),
-        child: Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-          decoration: BoxDecoration(
-            color: isUser ? _purple : Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: isUser
-                ? null
-                : Border.all(color: const Color(0xFFEAE4F4)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                isUser ? 'Sen' : 'NutriAI',
-                style: TextStyle(
-                  color: isUser ? const Color(0xFFE9D5FF) : _purple,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 5),
-              SelectableText(
-                item['content'] ?? '',
-                style: TextStyle(
-                  color: isUser ? Colors.white : _ink,
-                  fontSize: 14,
-                  height: 1.5,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildChatScreen() {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: Row(
-                children: [
-                  const CircleAvatar(
-                    backgroundColor: Color(0xFFF3E8FF),
-                    child: Icon(Icons.smart_toy_rounded, color: _purple),
-                  ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'NutriAI Asistan',
-                          style: TextStyle(
-                            color: _ink,
-                            fontSize: 21,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        Text(
-                          'Yerel yapay zekâ · Ollama',
-                          style: TextStyle(color: _muted, fontSize: 12),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        const Divider(height: 1),
-        Expanded(
-          child: _chatMessages.isEmpty && !_isSendingChat
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(28),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 380),
-                      child: const Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.chat_bubble_outline_rounded,
-                              size: 52, color: _purple),
-                          SizedBox(height: 16),
-                          Text(
-                            'Merhaba! 👋',
-                            style: TextStyle(
-                              color: _ink,
-                              fontSize: 23,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          SizedBox(height: 10),
-                          Text(
-                            'Beslenme ve yemeklerle ilgili merak ettiklerini sor. '
-                            'Yanıtlar yapay zekâ tarafından üretilir; '
-                            'tıbbi tavsiye yerine geçmez.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: _muted, height: 1.5),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                )
-              : ListView.builder(
-                  controller: _chatScrollController,
-                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
-                  itemCount: _chatMessages.length + (_isSendingChat ? 1 : 0),
-                  itemBuilder: (context, index) {
-                    if (index == _chatMessages.length) {
-                      return Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 520),
-                          child: const Align(
-                            alignment: Alignment.centerLeft,
-                            child: Padding(
-                              padding: EdgeInsets.symmetric(vertical: 12),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: CircularProgressIndicator(strokeWidth: 2),
-                                  ),
-                                  SizedBox(width: 12),
-                                  Text('NutriAI yanıt hazırlıyor...'),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    }
-                    return Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 520),
-                        child: _buildChatBubble(_chatMessages[index]),
-                      ),
-                    );
-                  },
-                ),
-        ),
-        if (_chatError != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 6),
-            child: Text(
-              _chatError!,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Color(0xFF9C2424), fontSize: 12),
-            ),
-          ),
-        Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            border: Border(top: BorderSide(color: Color(0xFFEAE4F4))),
-          ),
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _chatController,
-                      onChanged: (_) => setState(() {}),
-                      minLines: 1,
-                      maxLines: 4,
-                      maxLength: 1000,
-                      textCapitalization: TextCapitalization.sentences,
-                      textInputAction: TextInputAction.send,
-                      onSubmitted: (_) => _sendChatMessage(),
-                      decoration: InputDecoration(
-                        hintText: 'Mesajını yaz...',
-                        counterText: '',
-                        filled: true,
-                        fillColor: _background,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide.none,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton.filled(
-                    tooltip: 'Mesaj gönder',
-                    style: IconButton.styleFrom(
-                      backgroundColor: _purple,
-                      foregroundColor: Colors.white,
-                    ),
-                    onPressed: _isSendingChat || _chatController.text.trim().isEmpty
-                        ? null
-                        : _sendChatMessage,
-                    icon: const Icon(Icons.send_rounded),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  Widget _buildChatScreen() => AssistantChatScreen(
+    controller: _chatController,
+    scrollController: _chatScrollController,
+    messages: _chatMessages,
+    isSending: _isSendingChat,
+    error: _chatError,
+    onSend: _sendChatMessage,
+  );
 
   void _openTab(int index) {
     setState(() => _selectedIndex = index);
@@ -1807,11 +1640,20 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
   }
 
   Widget _buildAnalyzeScreen() {
+    final confirmed = _confirmedFood;
+    final theme = Theme.of(context);
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+      padding: const EdgeInsets.fromLTRB(
+        NutriSpacing.md,
+        NutriSpacing.md,
+        NutriSpacing.md,
+        NutriSpacing.xl,
+      ),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
+          constraints: const BoxConstraints(
+            maxWidth: HomeOverview.maxContentWidth,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1820,183 +1662,35 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
                   IconButton(
                     onPressed: () => _openTab(0),
                     tooltip: 'Ana sayfaya dön',
-                    icon: const Icon(Icons.arrow_back_rounded, color: _ink),
+                    icon: const Icon(Icons.arrow_back_rounded),
                   ),
-                  const SizedBox(width: 8),
-                  const Expanded(
-                    child: Text(
-                      'Yemek Analizi',
-                      style: TextStyle(
-                        fontSize: 23,
-                        fontWeight: FontWeight.w800,
-                        color: _ink,
-                      ),
-                    ),
+                  const SizedBox(width: NutriSpacing.sm),
+                  Expanded(
+                    child: Text('Yemek Analizi', style: theme.textTheme.displaySmall),
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
-              const Text(
-                'Yemeğinin fotoğrafını seç, ardından yerel yapay zekâ modelimizle analiz et.',
-                style: TextStyle(color: _muted, fontSize: 14, height: 1.5),
-              ),
-              const SizedBox(height: 24),
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: const Color(0xFFEAE4F4)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (_selectedImageBytes == null) ...[
-                      Container(
-                        height: 220,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF3E8FF),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: const Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.add_photo_alternate_outlined,
-                              color: _purple,
-                              size: 54,
-                            ),
-                            SizedBox(height: 12),
-                            Text(
-                              'Henüz fotoğraf seçilmedi',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: _ink,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            SizedBox(height: 6),
-                            Text(
-                              'Galerinden bir yemek fotoğrafı ekle',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(color: _muted, fontSize: 12),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ] else ...[
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: Image.memory(
-                          _selectedImageBytes!,
-                          height: 260,
-                          width: double.infinity,
-                          fit: BoxFit.contain,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        _selectedImageName ?? 'Seçilen fotoğraf',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: _muted, fontSize: 12),
-                      ),
-                    ],
-                    const SizedBox(height: 18),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        onPressed: (_isPickingImage || _isAnalyzing) ? null : _pickImageFromGallery,
-                        icon: Icon(
-                          _selectedImageBytes == null
-                              ? Icons.photo_library_outlined
-                              : Icons.autorenew_rounded,
-                        ),
-                        label: Text(
-                          _isPickingImage
-                              ? 'Fotoğraf açılıyor...'
-                              : _selectedImageBytes == null
-                                  ? 'Galeriden Fotoğraf Seç'
-                                  : 'Başka Fotoğraf Seç',
-                        ),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: _yellow,
-                          foregroundColor: _ink,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          textStyle: const TextStyle(fontWeight: FontWeight.w800),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 18),
-              if (_selectedImageBytes != null) ...[
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: (_isPickingImage || _isAnalyzing)
-                        ? null
-                        : _analyzeSelectedImage,
-                    icon: _isAnalyzing
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.auto_awesome_rounded),
-                    label: Text(_isAnalyzing ? 'Yapay zekâ analiz ediyor...' : 'Yemeği Analiz Et'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _purple,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 18),
-              ],
-              if (_analysisError != null) ...[
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFF0EF),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Text(_analysisError!,
-                      style: const TextStyle(color: Color(0xFF9C2424), height: 1.5)),
-                ),
-                const SizedBox(height: 18),
-              ],
-              if (_analysisResult != null) ...[
-                _buildAnalysisResult(),
-                const SizedBox(height: 18),
-              ],
+              const SizedBox(height: NutriSpacing.md),
+              _buildAnalysisPhoto(),
+              const SizedBox(height: NutriSpacing.md),
               _buildFoodSelection(),
-              const SizedBox(height: 18),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF9DF),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: const Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.info_outline_rounded, color: Color(0xFF9A6B00)),
-                    SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Bu deneme yerel bilgisayarında çalışan FastAPI sunucusuna bağlanır. '
-                        'Sunucu açık olmalıdır. Sonuçlar yapay zekâ tahminidir.',
-                        style: TextStyle(color: _ink, fontSize: 13, height: 1.5),
-                      ),
-                    ),
-                  ],
-                ),
+              if (confirmed != null &&
+                  confirmed.nutritionAvailable &&
+                  confirmed.profiles.isNotEmpty) ...[
+                const SizedBox(height: NutriSpacing.md),
+                _buildNutritionProfileForm(confirmed),
+              ],
+              if (_nutritionResult case final result?) ...[
+                const SizedBox(height: NutriSpacing.md),
+                const NutriSectionHeading('Besin değerleri sonucu'),
+                const SizedBox(height: NutriSpacing.xs),
+                _buildNutritionResult(result),
+              ],
+              const SizedBox(height: NutriSpacing.md),
+              Text(
+                'Analiz ve besin hesabı için yerel sunucu açık olmalıdır. '
+                'Fotoğraf sonuçları yapay zekâ tahminidir.',
+                style: theme.textTheme.bodySmall,
               ),
             ],
           ),
@@ -2005,6 +1699,94 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
     );
   }
 
+  Widget _buildAnalysisPhoto() {
+    final bytes = _selectedImageBytes;
+    final busy = _isPickingImage || _isAnalyzing;
+    final theme = Theme.of(context);
+    return Card(
+      key: const ValueKey('analysis-photo-card'),
+      child: Padding(
+        padding: const EdgeInsets.all(NutriSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const NutriSectionHeading('Fotoğraf ve tahmin'),
+            const SizedBox(height: NutriSpacing.sm),
+            if (bytes == null)
+              const NutriStatusMessage(
+                status: NutriStatus.empty,
+                icon: Icons.add_photo_alternate_outlined,
+                message: 'Henüz fotoğraf seçilmedi',
+              )
+            else ...[
+              ClipRRect(
+                borderRadius: NutriRadius.mdAll,
+                child: ColoredBox(
+                  color: NutriColors.surfaceVariant,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 280),
+                    child: Image.memory(
+                      bytes,
+                      width: double.infinity,
+                      fit: BoxFit.contain,
+                      semanticLabel: 'Seçilen yemek fotoğrafı',
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: NutriSpacing.sm),
+              Text(
+                _selectedImageName ?? 'Seçilen fotoğraf',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+            const SizedBox(height: NutriSpacing.md),
+            FilledButton.icon(
+              onPressed: busy ? null : _pickImageFromGallery,
+              icon: Icon(
+                bytes == null ? Icons.photo_library_outlined : Icons.autorenew_rounded,
+              ),
+              label: Text(
+                _isPickingImage
+                    ? 'Fotoğraf açılıyor...'
+                    : bytes == null
+                    ? 'Galeriden Fotoğraf Seç'
+                    : 'Başka Fotoğraf Seç',
+              ),
+              style: bytes == null
+                  ? FilledButton.styleFrom(
+                      backgroundColor: _yellow,
+                      foregroundColor: _ink,
+                    )
+                  : null,
+            ),
+            if (bytes != null) ...[
+              const SizedBox(height: NutriSpacing.sm),
+              FilledButton.icon(
+                onPressed: busy ? null : _analyzeSelectedImage,
+                icon: const Icon(Icons.auto_awesome_rounded),
+                label: Text(
+                  _isAnalyzing ? 'Yapay zekâ analiz ediyor...' : 'Yemeği Analiz Et',
+                ),
+              ),
+            ],
+            if (_isAnalyzing) ...[
+              const SizedBox(height: NutriSpacing.sm),
+              const LinearProgressIndicator(),
+            ],
+            if (_analysisError case final error?) ...[
+              const SizedBox(height: NutriSpacing.md),
+              NutriStatusMessage(status: NutriStatus.error, message: error),
+            ],
+            if (_analysisResult != null) ...[
+              const SizedBox(height: NutriSpacing.md),
+              _buildAnalysisResult(),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 enum _MealWriteState { writing, saved, failed }

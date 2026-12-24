@@ -73,7 +73,9 @@ void main() {
     (tester) async {
       var activations = 0;
       final focus = FocusNode();
+      final nextFocus = FocusNode();
       addTearDown(focus.dispose);
+      addTearDown(nextFocus.dispose);
       await tester.pumpWidget(
         _app(
           Column(
@@ -84,7 +86,11 @@ void main() {
                 child: const Text('Kaydet'),
               ),
               const FilledButton(onPressed: null, child: Text('Devre dışı')),
-              ElevatedButton(onPressed: () {}, child: const Text('Devam et')),
+              ElevatedButton(
+                focusNode: nextFocus,
+                onPressed: () {},
+                child: const Text('Devam et'),
+              ),
               OutlinedButton(onPressed: () {}, child: const Text('Düzenle')),
               TextButton(onPressed: () {}, child: const Text('Vazgeç')),
               IconButton(
@@ -117,6 +123,14 @@ void main() {
       expect(focus.hasFocus, isTrue);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       expect(activations, 1);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(nextFocus.hasFocus, isTrue);
+      final border = NutriTheme.lightTheme.outlinedButtonTheme.style!.side!;
+      expect(
+        border.resolve({WidgetState.focused})!.width,
+        greaterThan(border.resolve({})!.width),
+      );
     },
   );
 

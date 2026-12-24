@@ -28,17 +28,21 @@ class NutriSectionHeading extends StatelessWidget {
   }
 }
 
-enum NutriStatus { loading, empty, error }
+enum NutriStatus { loading, empty, error, warning }
 
 class NutriStatusMessage extends StatelessWidget {
   const NutriStatusMessage({
     super.key,
     required this.status,
     required this.message,
+    this.title,
+    this.icon,
   });
 
   final NutriStatus status;
   final String message;
+  final String? title;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -56,18 +60,33 @@ class NutriStatusMessage extends StatelessWidget {
         Icons.error_outline_rounded,
         theme.colorScheme.error,
       ),
+      NutriStatus.warning => (Icons.help_outline_rounded, NutriColors.warning),
     };
     return Semantics(
       liveRegion: true,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 20, color: color),
+          Icon(this.icon ?? icon, size: 20, color: color),
           const SizedBox(width: NutriSpacing.sm),
           Expanded(
-            child: Text(
-              message,
-              style: theme.textTheme.bodyMedium?.copyWith(color: color),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (title case final heading?) ...[
+                  Text(
+                    heading,
+                    style: theme.textTheme.titleMedium?.copyWith(color: color),
+                  ),
+                  const SizedBox(height: NutriSpacing.xs),
+                ],
+                Text(
+                  message,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: title == null ? color : theme.colorScheme.onSurface,
+                  ),
+                ),
+              ],
             ),
           ),
         ],

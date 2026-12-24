@@ -6,6 +6,7 @@ import 'package:nutri_ai/app/theme.dart';
 import 'package:nutri_ai/main.dart';
 import 'package:nutri_ai/models/daily_nutrition_goals.dart';
 import 'package:nutri_ai/models/user_profile.dart';
+import 'package:nutri_ai/screens/user_profile_screen.dart';
 import 'package:nutri_ai/services/user_profile_repository.dart';
 
 final _original = UserProfile(profileId: 'sentetik-01', displayName: 'Örnek');
@@ -73,6 +74,9 @@ final class _Repository implements UserProfileRepository {
 
 Widget _app(_Repository repository) => MaterialApp(
   theme: NutriTheme.lightTheme,
+  locale: NutriApp.locale,
+  supportedLocales: NutriApp.supportedLocales,
+  localizationsDelegates: NutriApp.localizationDelegates,
   home: NutriHomeScreen(profileRepository: repository),
 );
 
@@ -100,6 +104,60 @@ Future<void> _openDeleteDialog(WidgetTester tester) async {
 }
 
 void main() {
+  for (final (width, scale) in [(320.0, 2.0), (1120.0, 1.0)]) {
+    testWidgets('profil yerleşimi $width piksel ve $scale metin ölçeği', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 760);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      addTearDown(tester.view.resetViewInsets);
+      const name = 'Çağrı Işıl Gökçe Öztürk Ünal Çiğdem Şener';
+      final profile = UserProfile(
+        profileId: 'synthetic-layout',
+        displayName: name,
+      );
+      final repository = _Repository(stored: profile);
+      await tester.pumpWidget(_app(repository));
+      await _tab(tester, 'Profil');
+      await tester.pumpAndSettle();
+      final screen = find.byType(UserProfileScreen);
+      final nameText = find.descendant(of: screen, matching: find.text(name));
+      final summary = find.ancestor(of: nameText, matching: find.byType(Card));
+      expect(summary, findsOneWidget);
+      expect(tester.getSize(summary).width, lessThanOrEqualTo(768));
+      expect(tester.getCenter(summary).dx, closeTo(width / 2, 1));
+      expect(
+        find.descendant(of: summary, matching: find.text('Düzenle')),
+        findsOneWidget,
+      );
+      expect(find.text('Henüz günlük hedef belirlenmedi.'), findsOneWidget);
+      expect(find.textContaining(': Belirlenmedi'), findsNothing);
+      await _tap(tester, 'Hedefleri düzenle');
+      final energy = _goalField(DailyNutrient.energy);
+      final input = find.descendant(
+        of: energy,
+        matching: find.byType(EditableText),
+      );
+      expect(tester.widget<EditableText>(input).focusNode.hasFocus, isTrue);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 220);
+      await tester.pumpAndSettle();
+      await _enter(tester, energy, '123,5');
+      expect(find.text('Profil bilgisi'), findsOneWidget);
+      expect(find.textContaining('Hedefler isteğe bağlıdır.'), findsOneWidget);
+      await _tap(tester, 'Kaydet');
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      expect(repository.stored!.dailyGoals[DailyNutrient.energy], 123.5);
+      expect(repository.stored!.profileId, profile.profileId);
+      expect(find.text('Enerji (kcal): 123,5'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('loads at startup and shows loading on the profile tab', (
     tester,
   ) async {
@@ -436,7 +494,8 @@ void main() {
     await _tap(tester, 'Kaydet');
     expect(repository.stored!.dailyGoals.toJson().values, everyElement(isNull));
     expect(repository.stored!.profileId, _original.profileId);
-    expect(find.text('Lif (g): Belirlenmedi'), findsOneWidget);
+    expect(find.text('Henüz günlük hedef belirlenmedi.'), findsOneWidget);
+    expect(find.text('Lif (g): Belirlenmedi'), findsNothing);
   });
 
   testWidgets(
