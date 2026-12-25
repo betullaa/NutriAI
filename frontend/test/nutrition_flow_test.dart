@@ -398,6 +398,70 @@ void main() {
     },
   );
 
+  testWidgets('Katalog yazım farklarını arar ve tarif seçeneklerini ayırır', (
+    tester,
+  ) async {
+    final sarma = _asure()
+      ..['food_id'] = 'sarma'
+      ..['model_class'] = 'yaprak_sarma'
+      ..['name_tr'] = 'Yaprak Sarma'
+      ..['name_en'] = 'Stuffed grape leaves'
+      ..['aliases'] = ['Stuffed vine leaves'];
+    final hamburger = _asure()
+      ..['food_id'] = 'hamburger'
+      ..['model_class'] = null
+      ..['name_tr'] = 'Hamburger'
+      ..['name_en'] = 'Hamburger'
+      ..['aliases'] = <String>[];
+    final cheeseburger = _asure()
+      ..['food_id'] = 'cheeseburger'
+      ..['model_class'] = null
+      ..['name_tr'] = 'Peynirli hamburger'
+      ..['name_en'] = 'Cheeseburger'
+      ..['aliases'] = <String>[];
+    final pepperoni = _asure()
+      ..['food_id'] = 'pepperoni'
+      ..['model_class'] = null
+      ..['name_tr'] = 'Pepperonili pizza'
+      ..['name_en'] = 'Pepperoni pizza'
+      ..['aliases'] = ['Peperonlu pizza'];
+    final catalog = _catalog()
+      ..['foods'] = [cheeseburger, hamburger, sarma, _asure(), pepperoni];
+    await _open(
+      tester,
+      _Api(catalogReply: () async => _json(catalog)),
+      _Picker(),
+    );
+    await _tap(tester, _label(_manual));
+    await tester.ensureVisible(_search);
+
+    for (final (query, expected) in [
+      ('ASURE', 'asure'),
+      ('AS\u0327URE', 'asure'),
+      ('NOAH’S  PUDDING', 'asure'),
+      ('STUFFED_vine–leaves', 'sarma'),
+      ('Peperonlu   pizza', 'pepperoni'),
+    ]) {
+      await tester.enterText(_search, query);
+      await tester.pumpAndSettle();
+      expect(_food(expected), findsOneWidget, reason: query);
+      expect(_label(_approved), findsNothing);
+    }
+
+    await tester.enterText(_search, 'hamburger');
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(_food('hamburger')).dy,
+      lessThan(tester.getTopLeft(_food('cheeseburger')).dy),
+    );
+    expect(_label(_approved), findsNothing);
+    for (final query in ['Sucuklu pizza', 'Caesar Salatası', 'Fried Potatoes']) {
+      await tester.enterText(_search, query);
+      await tester.pumpAndSettle();
+      expect(_label('Aramanıza uygun yemek bulunamadı.'), findsOneWidget);
+    }
+  });
+
   for (final source in ['ollama', 'hybrid']) {
     testWidgets('$source kaynağı tek başına yemek kimliği oluşturmaz', (
       tester,
@@ -481,6 +545,50 @@ void main() {
       expect(_label('Pepperoni Pizza'), findsOneWidget);
     },
   );
+
+  testWidgets('İçecek adayı profil ve gramajın açık onayını gerektirir', (
+    tester,
+  ) async {
+    const selected = 'Şekersiz soğuk siyah çay';
+    final tea = _baklava()
+      ..['food_id'] = 'siyah_cay'
+      ..['model_class'] = null
+      ..['name_tr'] = 'Siyah çay'
+      ..['name_en'] = 'Black tea'
+      ..['profiles'] = [
+        _profile()
+          ..['profile_id'] = 'siyah_cay_fndds_92308020'
+          ..['name_tr'] = selected,
+        _profile()
+          ..['profile_id'] = 'siyah_cay_fndds_92308000'
+          ..['name_tr'] = 'Şekerli soğuk siyah çay',
+      ];
+    final api = _Api(
+      analysisReply: () async => _json({
+        'status': 'uncertain',
+        'source': 'hybrid',
+        'unverified_ollama_candidate': 'Black tea',
+      }),
+      catalogReply: () async => _json(_catalog()..['foods'] = [tea]),
+    );
+    await _open(tester, api, _Picker());
+    await _choosePhoto(tester);
+    await _analyze(tester);
+    await _tap(tester, _label('Katalogda ara'));
+    expect(_profilePicker, findsNothing);
+    await _tap(tester, _food('siyah_cay'));
+    expect(_profilePicker, findsNothing);
+    await _tap(tester, _label(_confirm));
+    expect(_portionField, findsNothing);
+    await _selectProfile(tester, selected);
+    await _enterPortion(tester, '150 ml');
+    expect(_approvalWidget(tester).onChanged, isNull);
+    await _enterPortion(tester, '150');
+    expect(_ready, findsNothing);
+    await _tap(tester, _approval);
+    expect(_label('Hesaplama için hazır: $selected · 150 g'), findsOneWidget);
+    expect(api.calculationRequests, isEmpty);
+  });
 
   testWidgets('Belirsiz pizza adayı aramayı açar ve onay gerektirir', (
     tester,

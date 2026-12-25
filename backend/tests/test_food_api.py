@@ -806,6 +806,10 @@ def test_hybrid_mode_calibrated_ood_hook_below_equal_and_above(monkeypatch):
     ("predicted", "Pepperoni Pizza", 0.92, 4.6395, "predicted", "hybrid", "Pepperoni Pizza"),
     ("predicted", "Pepperoni Pizza", 0.92, 4.6396, "uncertain", "hybrid", None),
     ("predicted", "Sushi", 0.92, 4.6396, "uncertain", "hybrid", None),
+    ("predicted", "Latte", 0.89, 5.0, "uncertain", "hybrid", None),
+    ("predicted", "Çikolatalı puding", 0.89, 5.0, "uncertain", "hybrid", None),
+    ("predicted", "İçecek", 0.99, 9.0, "uncertain", "hybrid", None),
+    ("predicted", "Tatlı", 0.99, 9.0, "uncertain", "hybrid", None),
     ("predicted", "Chicken Parmesan", 0.89, 5.0, "uncertain", "hybrid", None),
     ("predicted", "Baklava", 0.99, 9.0, "uncertain", "hybrid", None),
     ("predicted", "Turkish Food", 0.99, 9.0, "uncertain", "hybrid", None),
@@ -847,7 +851,8 @@ def test_default_raw90_api_contract(monkeypatch, ollama_status, name, msp, energ
     assert len(result["top3_predictions"]) == (3 if measured else 0)
     expected_candidate = (
         name if expected == "uncertain" and name in {
-            "Pepperoni Pizza", "Chicken Parmesan", "Baklava", "Biber Dolması", "Sushi",
+            "Pepperoni Pizza", "Chicken Parmesan", "Baklava", "Biber Dolması",
+            "Sushi", "Latte", "Çikolatalı puding",
         }
         else None
     )

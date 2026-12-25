@@ -838,13 +838,41 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
     };
   }
 
-  String _foodSearchKey(String text) =>
-      text.trim().replaceAll('İ', 'i').toLowerCase().replaceAll('ı', 'i');
+  String _foodSearchKey(String text) {
+    const turkishLetters = {
+      'ç': 'c',
+      'ğ': 'g',
+      'ı': 'i',
+      'ö': 'o',
+      'ş': 's',
+      'ü': 'u',
+    };
+    return text
+        .replaceAll('İ', 'i')
+        .toLowerCase()
+        .replaceAllMapped(RegExp('[çğıöşü]'), (match) => turkishLetters[match[0]]!)
+        .replaceAll(RegExp(r'\p{M}+', unicode: true), '')
+        .replaceAll(RegExp(r'[\s\p{P}]+', unicode: true), ' ')
+        .trim();
+  }
 
-  Iterable<String> _catalogFoodNames(CatalogFood food) sync* {
-    yield food.nameTr;
-    yield food.nameEn;
-    yield* food.aliases;
+  ({List<CatalogFood> foods, int exactCount}) _searchCatalog(
+    NutritionCatalog catalog,
+    String text,
+  ) {
+    final query = _foodSearchKey(text);
+    if (query.isEmpty) return (foods: catalog.foods, exactCount: 0);
+    final exact = <CatalogFood>[];
+    final partial = <CatalogFood>[];
+    for (final food in catalog.foods) {
+      final names = [food.nameTr, food.nameEn, ...food.aliases].map(_foodSearchKey);
+      if (names.contains(query)) {
+        exact.add(food);
+      } else if (names.any((name) => name.contains(query))) {
+        partial.add(food);
+      }
+    }
+    return (foods: [...exact, ...partial], exactCount: exact.length);
   }
 
   String? _openEndedCatalogQuery(Map<String, dynamic> result) {
@@ -868,17 +896,12 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
     if (catalog == null || _catalogRefreshMessage != null) {
       return 'Katalog eşleşmesini kontrol etmek için manuel yemek aramasını açın.';
     }
-    final name = _foodSearchKey(query);
-    final matches = catalog.foods.where(
-      (food) => _catalogFoodNames(food).any(
-        (candidate) => _foodSearchKey(candidate) == name,
-      ),
-    );
-    if (matches.isEmpty) {
+    final matches = _searchCatalog(catalog, query);
+    if (matches.foods.isEmpty) {
       return 'Bu yemek adı katalogda bulunamadı. Manuel yemek aramasını kullanabilirsiniz.';
     }
-    if (matches.length > 1) {
-      return 'Katalogda bu ada uyan birden fazla yemek var. Manuel olarak seçim yapın.';
+    if (matches.exactCount == 0 || matches.foods.length > 1) {
+      return 'Katalog aramasında aday kayıtlar var. Uygun yemeği manuel olarak seçip onaylayın.';
     }
     return 'Katalogda bu ada uyan bir kayıt var. Yemeği manuel olarak seçip onaylayın.';
   }
@@ -1355,17 +1378,10 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
   ) {
     final catalog = _nutritionCatalog;
     final isManual = mode == _FoodSelectionMode.manual;
-    final query = _foodSearchKey(_foodSearch.trim());
     final foods = catalog == null
         ? const <CatalogFood>[]
         : isManual
-        ? catalog.foods
-              .where(
-                (food) => _catalogFoodNames(food).any(
-                  (name) => _foodSearchKey(name).contains(query),
-                ),
-              )
-              .toList()
+        ? _searchCatalog(catalog, _foodSearch).foods
         : [
             for (final code in suggestedClasses)
               ...catalog.foods.where((food) => food.modelClass == code),

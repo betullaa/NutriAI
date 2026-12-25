@@ -42,7 +42,7 @@ def catalog():
 
 def test_catalog_versions_and_nutrient_definitions(catalog):
     assert catalog["schema_version"] == "1.0.0"
-    assert catalog["catalog_version"] == "1.1.0"
+    assert catalog["catalog_version"] == "1.2.0"
     assert catalog["reference_basis_g"] == 100
     definitions = catalog["nutrient_definitions"]
     expected = dict(zip(NUTRIENT_KEYS, (1008, 1003, 1005, 1004, 1079)))
@@ -80,27 +80,28 @@ def test_catalog_foods_match_classifier_without_importing_it(catalog):
     assert len(profiles) == len({profile["profile_id"] for profile in profiles})
 
 
-def test_v110_catalog_scope_and_source_integrity(catalog):
+def test_catalog_scope_and_source_integrity(catalog):
     foods = catalog["foods"]
     profiles = [profile for food in foods for profile in food["profiles"]]
     independent = [food for food in foods if food["model_class"] is None]
-    assert (len(foods), len(profiles), len(independent)) == (69, 51, 44)
+    assert (len(foods), len(profiles), len(independent)) == (91, 88, 66)
     assert sum(not food["profiles"] for food in foods) == 18
-    assert len({p["source"]["fndds_food_code"] for p in profiles}) == 51
+    assert len({p["source"]["fndds_food_code"] for p in profiles}) == 88
     for food in independent:
-        profile, = food["profiles"]
-        source = profile["source"]
-        code = source["fndds_food_code"]
-        assert re.fullmatch(r"[0-9]{8}", code)
-        assert profile["profile_id"] == f'{food["food_id"]}_fndds_{code}'
-        assert profile["basis_g"] == 100
-        assert profile["source_verification"] == "verified"
-        assert profile["requires_user_confirmation"] is True
-        assert profile["nutrients"]["carbs_available_g"] is None
-        assert source["source_id"] == SOURCE
-        assert source["source_record_id"] == code
-        assert source["fdc_id"] is None
-        assert source["source_url"] == "https://fdc.nal.usda.gov/download-datasets/"
+        assert food["profiles"]
+        for profile in food["profiles"]:
+            source = profile["source"]
+            code = source["fndds_food_code"]
+            assert re.fullmatch(r"[0-9]{8}", code)
+            assert profile["profile_id"] == f'{food["food_id"]}_fndds_{code}'
+            assert profile["basis_g"] == 100
+            assert profile["source_verification"] == "verified"
+            assert profile["requires_user_confirmation"] is True
+            assert profile["nutrients"]["carbs_available_g"] is None
+            assert source["source_id"] == SOURCE
+            assert source["source_record_id"] == code
+            assert source["fdc_id"] is None
+            assert source["source_url"] == "https://fdc.nal.usda.gov/download-datasets/"
 
 
 @pytest.mark.parametrize("food_id,suffix,code,fdc_id,values", REFERENCES)

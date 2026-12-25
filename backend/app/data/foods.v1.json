@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "catalog_version": "1.1.0",
+  "catalog_version": "1.2.0",
   "reference_basis_g": 100,
   "nutrient_definitions": {
     "energy_kcal": {
@@ -407,7 +407,9 @@
       "model_class": "simit",
       "name_tr": "Simit",
       "name_en": "Sesame bread ring",
-      "aliases": [],
+      "aliases": [
+        "Türk simidi"
+      ],
       "nutrition_available": false,
       "profiles": []
     },
@@ -455,7 +457,10 @@
       "model_class": "yaprak_sarma",
       "name_tr": "Yaprak Sarma",
       "name_en": "Stuffed grape leaves",
-      "aliases": [],
+      "aliases": [
+        "Yaprak sarması",
+        "Stuffed vine leaves"
+      ],
       "nutrition_available": true,
       "profiles": [
         {
@@ -536,7 +541,8 @@
       "name_tr": "Orta kalınlıkta pepperonili restoran pizzası",
       "name_en": "Pepperoni pizza",
       "aliases": [
-        "Pepperoni pizzası"
+        "Pepperoni pizzası",
+        "Peperonlu pizza"
       ],
       "nutrition_available": true,
       "profiles": [
@@ -823,7 +829,8 @@
       "name_tr": "Ev usulü etli lazanya",
       "name_en": "Homemade meat lasagna",
       "aliases": [
-        "Etli lazanya"
+        "Etli lazanya",
+        "Lasagne with meat"
       ],
       "nutrition_available": true,
       "profiles": [
@@ -2288,6 +2295,1366 @@
             "fndds_food_code": "58124250",
             "fdc_id": null,
             "original_food_description": "Spanakopita",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "sushi",
+      "model_class": null,
+      "name_tr": "Sushi",
+      "name_en": "Sushi",
+      "aliases": [
+        "Suşi",
+        "Maki",
+        "Nigiri"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "sushi_fndds_58151200",
+          "name_tr": "Somonlu sushi rulosu",
+          "name_en": "Salmon sushi roll",
+          "preparation": "Sirkeli pirinç, yosun ve somon.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Somonlu rulo referansı. Nigiri ve California rulosu ayrı profillerdir.",
+          "nutrients": {
+            "energy_kcal": 103,
+            "protein_g": 6.88,
+            "carbs_total_g": 15.3,
+            "carbs_available_g": null,
+            "fat_g": 1.28,
+            "fiber_g": 0.7
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "58151200",
+            "fndds_food_code": "58151200",
+            "fdc_id": null,
+            "original_food_description": "Sushi roll, salmon",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        },
+        {
+          "profile_id": "sushi_fndds_58151180",
+          "name_tr": "California sushi rulosu",
+          "name_en": "California sushi roll",
+          "preparation": "Sirkeli pirinç, yosun, surimi, avokado ve salatalık.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Surimi kullanılan tarif. Gerçek yengeç etli veya farklı dolgulu rulolara genellenmez.",
+          "nutrients": {
+            "energy_kcal": 94,
+            "protein_g": 2.92,
+            "carbs_total_g": 18.39,
+            "carbs_available_g": null,
+            "fat_g": 0.67,
+            "fiber_g": 1
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "58151180",
+            "fndds_food_code": "58151180",
+            "fdc_id": null,
+            "original_food_description": "Sushi roll, California",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        },
+        {
+          "profile_id": "sushi_fndds_58151420",
+          "name_tr": "Somonlu nigiri",
+          "name_en": "Salmon nigiri",
+          "preparation": "Sirkeli pirinç üzerine somon.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Yosunlu somon rulosuna uygulanmaz.",
+          "nutrients": {
+            "energy_kcal": 107,
+            "protein_g": 8.92,
+            "carbs_total_g": 13.39,
+            "carbs_available_g": null,
+            "fat_g": 1.74,
+            "fiber_g": 0.6
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "58151420",
+            "fndds_food_code": "58151420",
+            "fdc_id": null,
+            "original_food_description": "Sushi, topped with salmon",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "patates_kizartmasi",
+      "model_class": null,
+      "name_tr": "Patates kızartması",
+      "name_en": "French fries",
+      "aliases": [
+        "French-fried potatoes",
+        "Fries"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "patates_kizartmasi_fndds_71401030",
+          "name_tr": "Fast food patates kızartması",
+          "name_en": "Fast food French fries",
+          "preparation": "Bitkisel yağda kızartılmış sade patates.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Sos, peynir veya ilave malzemeler kapsam dışı.",
+          "nutrients": {
+            "energy_kcal": 312,
+            "protein_g": 3.43,
+            "carbs_total_g": 41.44,
+            "carbs_available_g": null,
+            "fat_g": 14.73,
+            "fiber_g": 3.8
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "71401030",
+            "fndds_food_code": "71401030",
+            "fdc_id": null,
+            "original_food_description": "Potato, french fries, fast food",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        },
+        {
+          "profile_id": "patates_kizartmasi_fndds_71401031",
+          "name_tr": "Restoran tipi patates kızartması",
+          "name_en": "Restaurant French fries",
+          "preparation": "FNDDS aile restoranı tipi sade patates kızartması referansı.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Fast food, fırın patates ve soslu çeşitler ayrı hazırlanışlardır.",
+          "nutrients": {
+            "energy_kcal": 289,
+            "protein_g": 3.49,
+            "carbs_total_g": 37.2,
+            "carbs_available_g": null,
+            "fat_g": 14.04,
+            "fiber_g": 3.9
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "71401031",
+            "fndds_food_code": "71401031",
+            "fdc_id": null,
+            "original_food_description": "Potato, french fries, restaurant",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "sezar_salatasi",
+      "model_class": null,
+      "name_tr": "Sezar salatası",
+      "name_en": "Caesar salad",
+      "aliases": [
+        "Caesar Salatası",
+        "Sossuz Sezar salatası"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "sezar_salatasi_fndds_72116150",
+          "name_tr": "Sossuz Sezar salatası",
+          "name_en": "Caesar salad, no dressing",
+          "preparation": "Roma marulu, parmesan ve baharatlı kruton.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Sos, tavuk veya başka ek malzeme dahil değildir.",
+          "nutrients": {
+            "energy_kcal": 77,
+            "protein_g": 4,
+            "carbs_total_g": 7.49,
+            "carbs_available_g": null,
+            "fat_g": 3.41,
+            "fiber_g": 1.8
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "72116150",
+            "fndds_food_code": "72116150",
+            "fdc_id": null,
+            "original_food_description": "Caesar salad, with romaine, no dressing",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "waffle",
+      "model_class": null,
+      "name_tr": "Waffle",
+      "name_en": "Waffle",
+      "aliases": [
+        "Waffles",
+        "Sade waffle"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "waffle_fndds_55201000",
+          "name_tr": "Sade waffle",
+          "name_en": "Plain waffle",
+          "preparation": "Hazır hamur karışımı, şeker, süt, yumurta ve yağ.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Çikolata sosu, meyve ve diğer üst malzemeler dahil değildir.",
+          "nutrients": {
+            "energy_kcal": 373,
+            "protein_g": 8.7,
+            "carbs_total_g": 41.5,
+            "carbs_available_g": null,
+            "fat_g": 18.82,
+            "fiber_g": 2.5
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "55201000",
+            "fndds_food_code": "55201000",
+            "fdc_id": null,
+            "original_food_description": "Waffle, plain",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "sosisli_sandvic",
+      "model_class": null,
+      "name_tr": "Sosisli sandviç",
+      "name_en": "Hot dog sandwich",
+      "aliases": [
+        "Hot dog",
+        "Dana sosisli sandviç"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "sosisli_sandvic_fndds_27564060",
+          "name_tr": "Beyaz ekmekte dana sosisli sandviç",
+          "name_en": "Beef hot dog on white bun",
+          "preparation": "Dana frankfurter ve beyaz sandviç ekmeği.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Sos, garnitür ve farklı sosis veya ekmek türleri kapsam dışı.",
+          "nutrients": {
+            "energy_kcal": 296,
+            "protein_g": 10.85,
+            "carbs_total_g": 23.73,
+            "carbs_available_g": null,
+            "fat_g": 17.37,
+            "fiber_g": 0.8
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "27564060",
+            "fndds_food_code": "27564060",
+            "fdc_id": null,
+            "original_food_description": "Hot dog sandwich, beef, on white bun",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "taco",
+      "model_class": null,
+      "name_tr": "Taco",
+      "name_en": "Taco",
+      "aliases": [
+        "Tacos",
+        "Mısır tortillalı taco"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "taco_fndds_58102010",
+          "name_tr": "Mısır tortillalı dana etli ve peynirli taco",
+          "name_en": "Corn tortilla taco with beef and cheese",
+          "preparation": "Mısır tortilla, dana eti, peynir, yağ, su ve tuz.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Tavuklu, fasulyeli, buğday tortillalı ve salata tipi tarifler kapsam dışı.",
+          "nutrients": {
+            "energy_kcal": 249,
+            "protein_g": 15.47,
+            "carbs_total_g": 15.3,
+            "carbs_available_g": null,
+            "fat_g": 13.94,
+            "fiber_g": 2.1
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "58102010",
+            "fndds_food_code": "58102010",
+            "fdc_id": null,
+            "original_food_description": "Taco, corn tortilla, beef, cheese",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        },
+        {
+          "profile_id": "taco_fndds_58102050",
+          "name_tr": "Mısır tortillalı tavuklu ve peynirli taco",
+          "name_en": "Corn tortilla taco with chicken and cheese",
+          "preparation": "Mısır tortilla, tavuk, peynir, yağ, su ve tuz.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Dana etli, fasulyeli ve buğday tortillalı tarifler kapsam dışı.",
+          "nutrients": {
+            "energy_kcal": 211,
+            "protein_g": 16.23,
+            "carbs_total_g": 15.3,
+            "carbs_available_g": null,
+            "fat_g": 9.6,
+            "fiber_g": 2.1
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "58102050",
+            "fndds_food_code": "58102050",
+            "fdc_id": null,
+            "original_food_description": "Taco, corn tortilla, chicken, cheese",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "demlenmis_kahve",
+      "model_class": null,
+      "name_tr": "Demlenmiş kahve",
+      "name_en": "Brewed coffee",
+      "aliases": [
+        "Sade filtre kahve",
+        "Black brewed coffee"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "demlenmis_kahve_fndds_92101000",
+          "name_tr": "Sade demlenmiş kahve",
+          "name_en": "Plain brewed coffee",
+          "preparation": "Kahve suyla demlenir. Kaynakta süt ve şeker eklenmez.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Espresso, hazır kahve ve cezvede pişirilen Türk kahvesi ayrı içeceklerdir. Referans 100 g içindir. Hacim ile ağırlık eşit kabul edilmez.",
+          "nutrients": {
+            "energy_kcal": 1,
+            "protein_g": 0.12,
+            "carbs_total_g": 0,
+            "carbs_available_g": null,
+            "fat_g": 0.02,
+            "fiber_g": 0
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "92101000",
+            "fndds_food_code": "92101000",
+            "fdc_id": null,
+            "original_food_description": "Coffee, brewed",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "espresso",
+      "model_class": null,
+      "name_tr": "Espresso",
+      "name_en": "Espresso",
+      "aliases": [
+        "Sade espresso"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "espresso_fndds_92101610",
+          "name_tr": "Sade espresso",
+          "name_en": "Plain espresso",
+          "preparation": "Restoran tipi espresso referansı.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Süt ve şeker dahil değildir. Referans 100 g içindir. Hacim ile ağırlık eşit kabul edilmez.",
+          "nutrients": {
+            "energy_kcal": 9,
+            "protein_g": 0.12,
+            "carbs_total_g": 1.67,
+            "carbs_available_g": null,
+            "fat_g": 0.18,
+            "fiber_g": 0
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "92101610",
+            "fndds_food_code": "92101610",
+            "fdc_id": null,
+            "original_food_description": "Coffee, espresso",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "sekerli_hazir_kahve",
+      "model_class": null,
+      "name_tr": "Şekerli hazır kahve",
+      "name_en": "Sweetened instant coffee",
+      "aliases": [
+        "Şekerli granül kahve"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "sekerli_hazir_kahve_fndds_92130020",
+          "name_tr": "Şekerli hazır kahve",
+          "name_en": "Instant coffee sweetened with sugar",
+          "preparation": "Hazır kahve tozu, su ve toz şeker.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Süt veya krema dahil değildir. Makine tipi kaynak bileşimini temsil eder. Referans 100 g içindir. Hacim ile ağırlık eşit kabul edilmez.",
+          "nutrients": {
+            "energy_kcal": 16,
+            "protein_g": 0.1,
+            "carbs_total_g": 3.96,
+            "carbs_available_g": null,
+            "fat_g": 0.02,
+            "fiber_g": 0
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "92130020",
+            "fndds_food_code": "92130020",
+            "fdc_id": null,
+            "original_food_description": "Coffee, pre-sweetened with sugar",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "latte",
+      "model_class": null,
+      "name_tr": "Latte",
+      "name_en": "Latte",
+      "aliases": [
+        "Caffè latte",
+        "Cafe latte"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "latte_fndds_92101900",
+          "name_tr": "Sade latte, %2 yağlı sütle",
+          "name_en": "Plain latte with 2% milk",
+          "preparation": "Espresso ve %2 yağlı inek sütü.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Aromalı şurup veya ek şeker dahil değildir. Referans 100 g içindir. Hacim ile ağırlık eşit kabul edilmez.",
+          "nutrients": {
+            "energy_kcal": 43,
+            "protein_g": 2.81,
+            "carbs_total_g": 4.35,
+            "carbs_available_g": null,
+            "fat_g": 1.61,
+            "fiber_g": 0
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "92101900",
+            "fndds_food_code": "92101900",
+            "fdc_id": null,
+            "original_food_description": "Coffee, Latte",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        },
+        {
+          "profile_id": "latte_fndds_92101901",
+          "name_tr": "Sade latte, yağsız sütle",
+          "name_en": "Plain latte with skim milk",
+          "preparation": "Espresso ve yağsız inek sütü.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Yağsız süt kullanılır. Aromalı şurup ve ek şeker dahil değildir. Referans 100 g içindir. Hacim ile ağırlık eşit kabul edilmez.",
+          "nutrients": {
+            "energy_kcal": 30,
+            "protein_g": 2.87,
+            "carbs_total_g": 4.37,
+            "carbs_available_g": null,
+            "fat_g": 0.1,
+            "fiber_g": 0
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "92101901",
+            "fndds_food_code": "92101901",
+            "fdc_id": null,
+            "original_food_description": "Coffee, Latte, nonfat",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        },
+        {
+          "profile_id": "latte_fndds_92101903",
+          "name_tr": "Sade latte, bitkisel içecekle",
+          "name_en": "Plain latte with a plant-based drink",
+          "preparation": "Espresso ve türü belirtilmemiş bitkisel içecek.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Belirli bir badem, soya veya yulaf içeceği formülünü temsil etmez. Referans 100 g içindir. Hacim ile ağırlık eşit kabul edilmez.",
+          "nutrients": {
+            "energy_kcal": 28,
+            "protein_g": 0.97,
+            "carbs_total_g": 2.81,
+            "carbs_available_g": null,
+            "fat_g": 1.36,
+            "fiber_g": 0.1
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "92101903",
+            "fndds_food_code": "92101903",
+            "fdc_id": null,
+            "original_food_description": "Coffee, Latte, with non-dairy milk",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "cafe_con_leche",
+      "model_class": null,
+      "name_tr": "Şekerli sütlü kahve (café con leche)",
+      "name_en": "Sweetened café con leche",
+      "aliases": [
+        "Cafe con leche",
+        "Sütlü şekerli kahve"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "cafe_con_leche_fndds_92101850",
+          "name_tr": "Şekerli café con leche",
+          "name_en": "Sweetened café con leche",
+          "preparation": "Espresso, süt ve toz şeker.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Kaynak şeker içerir. Sade latte veya şekersiz sütlü kahve olarak kullanılmaz. Referans 100 g içindir. Hacim ile ağırlık eşit kabul edilmez.",
+          "nutrients": {
+            "energy_kcal": 40,
+            "protein_g": 1.67,
+            "carbs_total_g": 5.63,
+            "carbs_available_g": null,
+            "fat_g": 1.13,
+            "fiber_g": 0
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "92101850",
+            "fndds_food_code": "92101850",
+            "fdc_id": null,
+            "original_food_description": "Coffee, cafe con leche",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "siyah_cay",
+      "model_class": null,
+      "name_tr": "Siyah çay",
+      "name_en": "Black tea",
+      "aliases": [
+        "Demlenmiş siyah çay",
+        "Soğuk siyah çay",
+        "Iced black tea"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "siyah_cay_fndds_92302000",
+          "name_tr": "Şekersiz sıcak siyah çay",
+          "name_en": "Unsweetened hot black tea",
+          "preparation": "Suyla demlenmiş siyah çay.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Süt ve şeker eklenmemiş referans. Referans 100 g içindir. Hacim ile ağırlık eşit kabul edilmez.",
+          "nutrients": {
+            "energy_kcal": 1,
+            "protein_g": 0,
+            "carbs_total_g": 0.3,
+            "carbs_available_g": null,
+            "fat_g": 0,
+            "fiber_g": 0
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "92302000",
+            "fndds_food_code": "92302000",
+            "fdc_id": null,
+            "original_food_description": "Tea, hot, leaf, black",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        },
+        {
+          "profile_id": "siyah_cay_fndds_92308020",
+          "name_tr": "Şekersiz soğuk siyah çay",
+          "name_en": "Unsweetened brewed iced black tea",
+          "preparation": "Demlenmiş ve soğutulmuş siyah çay.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Süt, şeker ve tatlandırıcı dahil değildir. Referans 100 g içindir. Hacim ile ağırlık eşit kabul edilmez.",
+          "nutrients": {
+            "energy_kcal": 1,
+            "protein_g": 0,
+            "carbs_total_g": 0.3,
+            "carbs_available_g": null,
+            "fat_g": 0,
+            "fiber_g": 0
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "92308020",
+            "fndds_food_code": "92308020",
+            "fdc_id": null,
+            "original_food_description": "Tea, iced, brewed, black, unsweetened",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        },
+        {
+          "profile_id": "siyah_cay_fndds_92308000",
+          "name_tr": "Şekerli soğuk siyah çay",
+          "name_en": "Sugar-sweetened brewed iced black tea",
+          "preparation": "Demlenmiş soğuk siyah çay ve toz şeker.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Şekersiz ve tatlandırıcılı tariflerden ayrı kullanılır. Referans 100 g içindir. Hacim ile ağırlık eşit kabul edilmez.",
+          "nutrients": {
+            "energy_kcal": 32,
+            "protein_g": 0,
+            "carbs_total_g": 7.94,
+            "carbs_available_g": null,
+            "fat_g": 0.02,
+            "fiber_g": 0
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "92308000",
+            "fndds_food_code": "92308000",
+            "fdc_id": null,
+            "original_food_description": "Tea, iced, brewed, black, pre-sweetened with sugar",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        },
+        {
+          "profile_id": "siyah_cay_fndds_92308010",
+          "name_tr": "Tatlandırıcılı soğuk siyah çay",
+          "name_en": "Low-calorie sweetened brewed iced black tea",
+          "preparation": "Demlenmiş soğuk siyah çay ve sukralozlu masa tatlandırıcısı.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Toz şekerli ve tatlandırıcısız tariflere uygulanmaz. Referans 100 g içindir. Hacim ile ağırlık eşit kabul edilmez.",
+          "nutrients": {
+            "energy_kcal": 2,
+            "protein_g": 0,
+            "carbs_total_g": 0.68,
+            "carbs_available_g": null,
+            "fat_g": 0,
+            "fiber_g": 0
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "92308010",
+            "fndds_food_code": "92308010",
+            "fdc_id": null,
+            "original_food_description": "Tea, iced, brewed, black, pre-sweetened with low calorie sweetener",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "sutlu_chai",
+      "model_class": null,
+      "name_tr": "Şekerli baharatlı sütlü çay (chai)",
+      "name_en": "Sweetened spiced milk tea (chai)",
+      "aliases": [
+        "Chai",
+        "Masala chai",
+        "Chai latte"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "sutlu_chai_fndds_92306800",
+          "name_tr": "Şekerli baharatlı sütlü çay",
+          "name_en": "Sweetened spiced milk tea",
+          "preparation": "Demlenmiş siyah çay, süt, toz şeker, tarçın ve muskat.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Sade siyah çay veya şekersiz sütlü çay kapsam dışıdır. Referans 100 g içindir. Hacim ile ağırlık eşit kabul edilmez.",
+          "nutrients": {
+            "energy_kcal": 51,
+            "protein_g": 1.58,
+            "carbs_total_g": 8.95,
+            "carbs_available_g": null,
+            "fat_g": 1.05,
+            "fiber_g": 0.1
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "92306800",
+            "fndds_food_code": "92306800",
+            "fdc_id": null,
+            "original_food_description": "Tea, hot, with milk",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "portakal_suyu",
+      "model_class": null,
+      "name_tr": "Taze sıkılmış portakal suyu",
+      "name_en": "Freshly squeezed orange juice",
+      "aliases": [
+        "Orange juice",
+        "%100 portakal suyu"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "portakal_suyu_fndds_61210010",
+          "name_tr": "Taze sıkılmış %100 portakal suyu",
+          "name_en": "Freshly squeezed 100% orange juice",
+          "preparation": "Posasız, zenginleştirilmemiş ve konsantreden üretilmemiş portakal suyu referansı.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Meyve nektarı, ilave şekerli ve posa ilaveli ürünlere uygulanmaz. Referans 100 g içindir. Hacim ile ağırlık eşit kabul edilmez.",
+          "nutrients": {
+            "energy_kcal": 47,
+            "protein_g": 0.81,
+            "carbs_total_g": 10.01,
+            "carbs_available_g": null,
+            "fat_g": 0.36,
+            "fiber_g": 0.3
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "61210010",
+            "fndds_food_code": "61210010",
+            "fdc_id": null,
+            "original_food_description": "Orange juice, 100%,  freshly squeezed",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "kola",
+      "model_class": null,
+      "name_tr": "Kola",
+      "name_en": "Cola",
+      "aliases": [
+        "Diyet kola",
+        "Diet cola",
+        "Normal kola"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "kola_fndds_92410310",
+          "name_tr": "Normal şekerli kola",
+          "name_en": "Regular sweetened cola",
+          "preparation": "FNDDS normal gazlı kola referansı.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Belirli bir marka veya diyet kola için kullanılmaz. Referans 100 g içindir. Hacim ile ağırlık eşit kabul edilmez.",
+          "nutrients": {
+            "energy_kcal": 42,
+            "protein_g": 0,
+            "carbs_total_g": 10.36,
+            "carbs_available_g": null,
+            "fat_g": 0.25,
+            "fiber_g": 0
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "92410310",
+            "fndds_food_code": "92410310",
+            "fdc_id": null,
+            "original_food_description": "Soft drink, cola",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        },
+        {
+          "profile_id": "kola_fndds_92410320",
+          "name_tr": "Diyet kola",
+          "name_en": "Diet cola",
+          "preparation": "Aspartam içeren, kafeinli düşük kalorili kola tipi referansı.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Bütün şekersiz ürünlere veya kafeinsiz kolaya genellenmez. Referans 100 g içindir. Hacim ile ağırlık eşit kabul edilmez.",
+          "nutrients": {
+            "energy_kcal": 2,
+            "protein_g": 0.11,
+            "carbs_total_g": 0.29,
+            "carbs_available_g": null,
+            "fat_g": 0.03,
+            "fiber_g": 0
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "92410320",
+            "fndds_food_code": "92410320",
+            "fdc_id": null,
+            "original_food_description": "Soft drink, cola, diet",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "gazli_su",
+      "model_class": null,
+      "name_tr": "Sade gazlı su",
+      "name_en": "Plain carbonated water",
+      "aliases": [
+        "Club soda",
+        "Aromasız gazlı su"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "gazli_su_fndds_92410210",
+          "name_tr": "Tatlandırılmamış sade gazlı su",
+          "name_en": "Unsweetened plain carbonated water",
+          "preparation": "Aromasız club soda referansı.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Aromalı gazlı ürünlere ve mineralli su çeşitlerine genellenmez. Referans 100 g içindir. Hacim ile ağırlık eşit kabul edilmez.",
+          "nutrients": {
+            "energy_kcal": 0,
+            "protein_g": 0,
+            "carbs_total_g": 0,
+            "carbs_available_g": null,
+            "fat_g": 0,
+            "fiber_g": 0
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "92410210",
+            "fndds_food_code": "92410210",
+            "fdc_id": null,
+            "original_food_description": "Water, carbonated, plain",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "dondurma",
+      "model_class": null,
+      "name_tr": "Dondurma",
+      "name_en": "Ice cream",
+      "aliases": [
+        "Vanilyalı dondurma",
+        "Çikolatalı dondurma",
+        "Soft serve"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "dondurma_fndds_13110100",
+          "name_tr": "Vanilyalı dondurma",
+          "name_en": "Vanilla ice cream",
+          "preparation": "Standart vanilyalı dondurma referansı.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "İlave sos veya parçalar ve yumuşak servis çeşidi kapsam dışı.",
+          "nutrients": {
+            "energy_kcal": 207,
+            "protein_g": 3.5,
+            "carbs_total_g": 23.6,
+            "carbs_available_g": null,
+            "fat_g": 11,
+            "fiber_g": 0.7
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "13110100",
+            "fndds_food_code": "13110100",
+            "fdc_id": null,
+            "original_food_description": "Ice cream, vanilla",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        },
+        {
+          "profile_id": "dondurma_fndds_13110110",
+          "name_tr": "Çikolatalı dondurma",
+          "name_en": "Chocolate ice cream",
+          "preparation": "Standart çikolatalı dondurma referansı.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "İlave sos veya parçalar ve yumuşak servis çeşidi kapsam dışı.",
+          "nutrients": {
+            "energy_kcal": 216,
+            "protein_g": 3.8,
+            "carbs_total_g": 28.2,
+            "carbs_available_g": null,
+            "fat_g": 11,
+            "fiber_g": 1.2
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "13110110",
+            "fndds_food_code": "13110110",
+            "fdc_id": null,
+            "original_food_description": "Ice cream, chocolate",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        },
+        {
+          "profile_id": "dondurma_fndds_13110200",
+          "name_tr": "Yumuşak servis vanilyalı dondurma",
+          "name_en": "Vanilla soft serve ice cream",
+          "preparation": "FNDDS hafif vanilyalı dondurma bileşimine dayanan yumuşak servis referansı.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Standart vanilyalı top dondurma için ayrı profil seçilir.",
+          "nutrients": {
+            "energy_kcal": 180,
+            "protein_g": 4.78,
+            "carbs_total_g": 29.46,
+            "carbs_available_g": null,
+            "fat_g": 4.83,
+            "fiber_g": 0.3
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "13110200",
+            "fndds_food_code": "13110200",
+            "fdc_id": null,
+            "original_food_description": "Ice cream, soft serve, vanilla",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "cheesecake",
+      "model_class": null,
+      "name_tr": "Cheesecake",
+      "name_en": "Cheesecake",
+      "aliases": [
+        "Sade cheesecake",
+        "Meyveli cheesecake",
+        "Çikolatalı cheesecake"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "cheesecake_fndds_53104500",
+          "name_tr": "Sade cheesecake",
+          "name_en": "Plain cheesecake",
+          "preparation": "Bisküvi tabanı, tereyağı, tam yağlı krem peynir, şeker ve yumurta.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Meyveli ve kakaolu çeşitler kapsam dışı.",
+          "nutrients": {
+            "energy_kcal": 399,
+            "protein_g": 5.29,
+            "carbs_total_g": 34.82,
+            "carbs_available_g": null,
+            "fat_g": 26.52,
+            "fiber_g": 0.5
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "53104500",
+            "fndds_food_code": "53104500",
+            "fdc_id": null,
+            "original_food_description": "Cheesecake, plain",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        },
+        {
+          "profile_id": "cheesecake_fndds_53104550",
+          "name_tr": "Reçelli cheesecake",
+          "name_en": "Fruit cheesecake with jam",
+          "preparation": "Sade cheesecake ve meyve reçeli.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Belirli bir meyveye veya taze meyveli tarife genellenmez.",
+          "nutrients": {
+            "energy_kcal": 387,
+            "protein_g": 4.8,
+            "carbs_total_g": 38.23,
+            "carbs_available_g": null,
+            "fat_g": 23.88,
+            "fiber_g": 0.6
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "53104550",
+            "fndds_food_code": "53104550",
+            "fdc_id": null,
+            "original_food_description": "Cheesecake, fruit",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        },
+        {
+          "profile_id": "cheesecake_fndds_53104600",
+          "name_tr": "Çikolatalı cheesecake",
+          "name_en": "Chocolate cheesecake",
+          "preparation": "Sade cheesecake ve şekersiz kakao.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Kakao şekersizdir. Cheesecake tabanı şeker içerir.",
+          "nutrients": {
+            "energy_kcal": 394,
+            "protein_g": 5.72,
+            "carbs_total_g": 35.52,
+            "carbs_available_g": null,
+            "fat_g": 26.14,
+            "fiber_g": 1.6
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "53104600",
+            "fndds_food_code": "53104600",
+            "fdc_id": null,
+            "original_food_description": "Cheesecake, chocolate",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "brownie",
+      "model_class": null,
+      "name_tr": "Kaplamasız brownie",
+      "name_en": "Brownie without icing",
+      "aliases": [
+        "Brownie"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "brownie_fndds_53204010",
+          "name_tr": "Kaplamasız brownie",
+          "name_en": "Brownie without icing",
+          "preparation": "Ticari hazırlanmış brownie referansı.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Ev tarifleri, krema ve çikolata kaplamalı çeşitler kapsam dışı.",
+          "nutrients": {
+            "energy_kcal": 405,
+            "protein_g": 4.8,
+            "carbs_total_g": 63.9,
+            "carbs_available_g": null,
+            "fat_g": 16.3,
+            "fiber_g": 2.1
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "53204010",
+            "fndds_food_code": "53204010",
+            "fdc_id": null,
+            "original_food_description": "Cookie, brownie, without icing",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "cikolatali_puding",
+      "model_class": null,
+      "name_tr": "Çikolatalı puding",
+      "name_en": "Chocolate pudding",
+      "aliases": [
+        "Sütlü çikolatalı puding"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "cikolatali_puding_fndds_13220120",
+          "name_tr": "Sütle hazırlanmış çikolatalı puding",
+          "name_en": "Chocolate pudding from dry mix with milk",
+          "preparation": "Standart hazır çikolatalı puding tozu ve süt.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Hazır paketlenmiş puding ve şekersiz karışımla hazırlanan tarif kapsam dışı.",
+          "nutrients": {
+            "energy_kcal": 113,
+            "protein_g": 3.14,
+            "carbs_total_g": 20.32,
+            "carbs_available_g": null,
+            "fat_g": 2.1,
+            "fiber_g": 0.7
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "13220120",
+            "fndds_food_code": "13220120",
+            "fdc_id": null,
+            "original_food_description": "Pudding, chocolate, made from dry mix",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        },
+        {
+          "profile_id": "cikolatali_puding_fndds_13220220",
+          "name_tr": "Şekersiz karışımla hazırlanmış sütlü çikolatalı puding",
+          "name_en": "Chocolate pudding from sugar-free dry mix with milk",
+          "preparation": "Düşük kalorili hazır çikolatalı puding tozu ve süt.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Şekersiz ifadesi toz karışımı tanımlar. Son ürün toplam karbonhidrat içerir.",
+          "nutrients": {
+            "energy_kcal": 76,
+            "protein_g": 3.48,
+            "carbs_total_g": 10.48,
+            "carbs_available_g": null,
+            "fat_g": 2.16,
+            "fiber_g": 0.5
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "13220220",
+            "fndds_food_code": "13220220",
+            "fdc_id": null,
+            "original_food_description": "Pudding, chocolate, made from dry mix, sugar free",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "flan",
+      "model_class": null,
+      "name_tr": "Flan",
+      "name_en": "Flan",
+      "aliases": [
+        "Leche flan"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "flan_fndds_13210350",
+          "name_tr": "Yoğunlaştırılmış sütlü flan",
+          "name_en": "Flan with evaporated milk",
+          "preparation": "Yumurta, şeker, evaporated milk, su ve tuz.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Kaynak şekersiz yoğunlaştırılmış süt bileşeni ve ayrı toz şeker kullanır. Türk sütlü tatlılarına uygulanmaz.",
+          "nutrients": {
+            "energy_kcal": 178,
+            "protein_g": 5.23,
+            "carbs_total_g": 28.24,
+            "carbs_available_g": null,
+            "fat_g": 4.94,
+            "fiber_g": 0
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "13210350",
+            "fndds_food_code": "13210350",
+            "fdc_id": null,
+            "original_food_description": "Flan",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "taze_meyve_salatasi",
+      "model_class": null,
+      "name_tr": "Sossuz taze meyve salatası",
+      "name_en": "Fresh fruit salad without dressing",
+      "aliases": [
+        "Meyve salatası",
+        "Fruit salad"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "taze_meyve_salatasi_fndds_63311050",
+          "name_tr": "Sossuz taze meyve salatası",
+          "name_en": "Fresh fruit salad without dressing",
+          "preparation": "Muz, elma, portakal, üzüm, çilek, karpuz ve kavun içeren çiğ meyve karışımı.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Şurup, krema ve sos içeren ya da farklı meyve oranlı karışımlara genellenmez.",
+          "nutrients": {
+            "energy_kcal": 56,
+            "protein_g": 0.71,
+            "carbs_total_g": 13.48,
+            "carbs_available_g": null,
+            "fat_g": 0.19,
+            "fiber_g": 1.7
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "63311050",
+            "fndds_food_code": "63311050",
+            "fdc_id": null,
+            "original_food_description": "Fruit salad, fresh or raw, including citrus fruits, no dressing",
             "source_url": "https://fdc.nal.usda.gov/download-datasets/",
             "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
           }

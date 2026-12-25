@@ -1,14 +1,14 @@
 # NutriAI yerel besin kataloğu
 
-`foods.v1.json`, şema sürümü **1.0.0** ve katalog sürümü **1.1.0** olan yerel referans kataloğudur. Katalog API'si (`GET /api/food/catalog`) ve porsiyon hesaplama servisi (`POST /api/food/nutrition/calculate`) bu dosyayı kullanır.
+`foods.v1.json`, şema sürümü **1.0.0** ve katalog sürümü **1.2.0** olan yerel referans kataloğudur. Katalog API'si (`GET /api/food/catalog`) ve porsiyon hesaplama servisi (`POST /api/food/nutrition/calculate`) bu dosyayı kullanır. 1.2.0, önceki 69 kaydı, kimlikleri ve kaynak değerlerini korur.
 
-Katalog **69 yemek ve gıda, 51 doğrulanmış profil** içerir. MobileNet'e bağlı 25 yemek ve bunların yedi profili önceki kimlik ve değerleriyle korunur. 44 yeni gıdanın her birinde `model_class: null` ve ayrı bir doğrulanmış profil bulunur. Öğün geçmişi, kaydedildiği andaki besin değerleri ve kaynak metaverisini kendi anlık görüntüsünden okur.
+Katalog **91 yemek, içecek ve tatlı kaydı ile 88 doğrulanmış profil** içerir. MobileNet'e bağlı 25 yemek ve bunların yedi profili korunur. Kalan 66 kaydın `model_class` değeri `null`. Öğün geçmişi, kaydedildiği andaki besin değerleri ve kaynak metaverisini kendi anlık görüntüsünden okur.
 
 **Profilsiz kalan 18 yemek** Aşure, Biber Dolması, Börek, Çiğ Köfte, Et Sote, Gözleme, Hamsi, Hünkâr Beğendi, İçli Köfte, İzmir Köfte, Karnıyarık, Kebap, Kısır, Lahmacun, Lokum, Mantı, Mücver ve Simit. Bu tarifler için doğrudan referans doğrulanmadığı için `profiles` boş ve `nutrition_available` değeri `false` kalır. Alternatif adlar manuel katalog aramasını destekler. Yemek ve profil seçimi açık onay gerektirir.
 
 ## Kaynak ve izlenebilirlik
 
-Kaynak **USDA Food and Nutrient Database for Dietary Studies (FNDDS) 2021–2023 At A Glance**, Ekim 2024 sürümüdür. FDC ID yalnızca 6.2.B’de doğrudan doğrulanan baklava ve pirinçli etsiz yaprak sarma için kaydedildi. Diğer 49 profilde alan `null`. Yeni profiller özgün FNDDS gıda kodunu ve resmî veri sürümü sayfasını taşır. USDA FoodData Central besin verileri CC0 1.0 kapsamında sunulur. USDA’nın önerdiği atıf katalogda saklanır. [USDA ARS FNDDS tabloları](https://www.ars.usda.gov/northeast-area/beltsville-md-bhnrc/beltsville-human-nutrition-research-center/food-surveys-research-group/docs/fndds-download-databases/) · [USDA FDC lisansı](https://fdc.nal.usda.gov/api-guide/)
+Kaynak **USDA Food and Nutrient Database for Dietary Studies (FNDDS) 2021–2023 At A Glance**, Ekim 2024 sürümüdür. FDC ID yalnızca 6.2.B’de doğrudan doğrulanan baklava ve pirinçli etsiz yaprak sarma için kaydedildi. Diğer 86 profilde alan `null`. Yeni profiller özgün FNDDS gıda kodunu ve resmî veri sürümü sayfasını taşır. USDA FoodData Central besin verileri CC0 1.0 kapsamında sunulur. USDA’nın önerdiği atıf katalogda saklanır. [USDA ARS FNDDS tabloları](https://www.ars.usda.gov/northeast-area/beltsville-md-bhnrc/beltsville-human-nutrition-research-center/food-surveys-research-group/docs/fndds-download-databases/) · [USDA FDC lisansı](https://fdc.nal.usda.gov/api-guide/)
 
 44 aday için yerel çalışma kitaplarının SHA-256 özetleri aşağıdaki değerlerle karşılaştırıldı. Foods and Beverages ve Nutrient Values tablolarındaki tekil satırlar, Ingredients bileşenleriyle sekiz haneli gıda kodu üzerinden birleştirildi. Özgün kaynak adı, tarif kapsamı ve beş besin değeri 11.3 aday tablosuyla yeniden karşılaştırıldı. Yeni profiller kaynak tarif kapsamını kaydeder. Örneğin Tabule ve Spanakopita ayrı yemeklerdir. Pepperonili pizza profili orta kalınlıkta restoran pizzası içindir. FNDDS kayıtları belirli bir Türk ev veya restoran tarifinin ölçümünü temsil etmez.
 
@@ -21,6 +21,18 @@ Kaynak **USDA Food and Nutrient Database for Dietary Studies (FNDDS) 2021–2023
 | [FNDDS Nutrient Values.xlsx](https://www.ars.usda.gov/ARSUserFiles/80400530/apps/2021-2023%20FNDDS%20At%20A%20Glance%20-%20FNDDS%20Nutrient%20Values.xlsx) | 2186108 | `518ea282df6e9dc949cbcfff0e95d458ae479ce7b19244fd36e66457939ea77a` |
 
 Çalışma kitapları yerel `ml/data/nutrition/usda_fndds_2021_2023/` klasöründe Git dışında tutulur. Normal katalog testleri Excel dosyalarına ihtiyaç duymaz.
+
+### 1.2.0 kapsamı
+
+37 yeni profil, aynı sürümün Foods and Beverages, Ingredients ve Nutrient Values tablolarında özgün gıda kodu üzerinden yeniden karşılaştırıldı. Katalog, her profilde kaynak adını, kodunu, hazırlanışı ve uygulanabilirlik sınırını gösterir.
+
+| Grup | Yeni kayıt | Yeni profil | Varyant örnekleri |
+|---|---:|---:|---|
+| Yemek | 6 | 10 | Sushi rulosu ve nigiri, fast food ve restoran patatesi, sossuz Sezar, sade waffle, beyaz ekmekte dana sosis, dana etli ve tavuklu taco |
+| İçecek | 10 | 16 | Sade kahve ve şekerli hazır kahve, süt türüne göre latte, sıcak ve soğuk siyah çay, şekerli veya tatlandırıcılı tarifler, normal ve diyet kola |
+| Tatlı | 6 | 11 | Standart ve yumuşak servis dondurma, cheesecake çeşitleri, kaplamasız brownie, iki farklı puding karışımı, flan ve sossuz meyve salatası |
+
+İçecek değerleri de 100 g yenilebilir ürüne aittir. Porsiyon yalnızca gramla hesaplanır. Yoğunluk veya hacim dönüşümü uygulanmaz. Birden fazla profil olduğunda süt türü, tatlandırma ve tarif kapsamı kullanıcı tarafından seçilir. Türk kahvesi, ayran ve Türk sütlacı için uygun profil doğrulanmadığından yakın yabancı tarifler bu adlarla eklenmedi.
 
 ## Besin alanları ve kullanım kapsamı
 
@@ -35,7 +47,7 @@ Referans ağırlık tüketime hazır ürünün **100 g yenilebilir kısmıdır**
 | `fat_g` | Total Fat (g) | g | 1004 |
 | `fiber_g` | Fiber, total dietary (g) | g | 1079 |
 
-Toplam karbonhidrat farktan hesaplanır ve diyet lifini içerir. Kullanılabilir karbonhidrat 51 profilde de `null`. Eksik bir değer sıfıra çevrilmez. Lif çıkarılarak kullanılabilir karbonhidrat türetilmez. Enerji doğrudan kaynak sütunundan alınır. [USDA karbonhidrat tanımı](https://fdc.nal.usda.gov/faq/) · [USDA besin kodları](https://www.ars.usda.gov/ARSUserFiles/80400530/pdf/fndds/2019_2020_FNDDS_Doc.pdf#page=43)
+Toplam karbonhidrat farktan hesaplanır ve diyet lifini içerir. Kullanılabilir karbonhidrat 88 profilde de `null`. Eksik bir değer sıfıra çevrilmez. Lif çıkarılarak kullanılabilir karbonhidrat türetilmez. Enerji doğrudan kaynak sütunundan alınır. [USDA karbonhidrat tanımı](https://fdc.nal.usda.gov/faq/) · [USDA besin kodları](https://www.ars.usda.gov/ARSUserFiles/80400530/pdf/fndds/2019_2020_FNDDS_Doc.pdf#page=43)
 
 | Profil | FNDDS kodu | Kapsam |
 |---|---|---|
