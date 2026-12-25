@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "catalog_version": "1.0.0",
+  "catalog_version": "1.1.0",
   "reference_basis_g": 100,
   "nutrient_definitions": {
     "energy_kcal": {
@@ -484,6 +484,1811 @@
             "fdc_id": 2709064,
             "original_food_description": "Grape leaves stuffed with rice",
             "source_url": "https://fdc.nal.usda.gov/food-details/2709064/nutrients",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "peynirli_pizza",
+      "model_class": null,
+      "name_tr": "Orta kalınlıkta peynirli restoran pizzası",
+      "name_en": "Cheese pizza",
+      "aliases": [
+        "Peynirli pizza"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "peynirli_pizza_fndds_58106225",
+          "name_tr": "Orta kalınlıkta peynirli restoran pizzası",
+          "name_en": "Cheese pizza",
+          "preparation": "Peynirli zincir restoran referansı, normal hamur.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Peynirli zincir restoran referansı, normal hamur. Margherita veya marka bazlı ürün için kullanılmaz. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 266,
+            "protein_g": 11.39,
+            "carbs_total_g": 33.33,
+            "fat_g": 9.69,
+            "fiber_g": 2.3,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "58106225",
+            "fndds_food_code": "58106225",
+            "fdc_id": null,
+            "original_food_description": "Pizza, cheese, from restaurant or fast food, medium crust",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "pepperonili_pizza",
+      "model_class": null,
+      "name_tr": "Orta kalınlıkta pepperonili restoran pizzası",
+      "name_en": "Pepperoni pizza",
+      "aliases": [
+        "Pepperoni pizzası"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "pepperonili_pizza_fndds_58106555",
+          "name_tr": "Orta kalınlıkta pepperonili restoran pizzası",
+          "name_en": "Pepperoni pizza",
+          "preparation": "Normal hamur ve pepperoni içeren restoran referansı.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Normal hamur ve pepperoni içeren restoran referansı. Türk sucuğu veya ince hamur varyantına aktarılmaz. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 282,
+            "protein_g": 11.74,
+            "carbs_total_g": 31.98,
+            "fat_g": 11.91,
+            "fiber_g": 2.3,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "58106555",
+            "fndds_food_code": "58106555",
+            "fdc_id": null,
+            "original_food_description": "Pizza with pepperoni, from restaurant or fast food,  medium crust",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "sebzeli_peynirli_pizza",
+      "model_class": null,
+      "name_tr": "Orta kalınlıkta sebzeli ve peynirli restoran pizzası",
+      "name_en": "Vegetable and cheese pizza",
+      "aliases": [
+        "Sebzeli pizza"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "sebzeli_peynirli_pizza_fndds_58106325",
+          "name_tr": "Orta kalınlıkta sebzeli ve peynirli restoran pizzası",
+          "name_en": "Vegetable and cheese pizza",
+          "preparation": "Peynirli taban, yeşil biber ve soğan.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Peynirli taban, yeşil biber ve soğan. Diğer sebze kombinasyonlarına genellenmez. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 242,
+            "protein_g": 10.31,
+            "carbs_total_g": 30.71,
+            "fat_g": 8.69,
+            "fiber_g": 2.2,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "58106325",
+            "fndds_food_code": "58106325",
+            "fdc_id": null,
+            "original_food_description": "Pizza, cheese, with vegetables, from restaurant or fast food, medium crust",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "beyaz_ekmekli_hamburger",
+      "model_class": null,
+      "name_tr": "Beyaz ekmekli, tek orta köfteli hamburger",
+      "name_en": "Single-patty hamburger on white bun",
+      "aliases": [
+        "Tek köfteli hamburger"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "beyaz_ekmekli_hamburger_fndds_27510631",
+          "name_tr": "Beyaz ekmekli, tek orta köfteli hamburger",
+          "name_en": "Single-patty hamburger on white bun",
+          "preparation": "Izgara dana köfte ve beyaz hamburger ekmeği.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Izgara dana köfte ve beyaz hamburger ekmeği. Ek sos ve garnitür tarifte temsil edilmiyor. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 288,
+            "protein_g": 17.51,
+            "carbs_total_g": 20.68,
+            "fat_g": 14.38,
+            "fiber_g": 0.7,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "27510631",
+            "fndds_food_code": "27510631",
+            "fdc_id": null,
+            "original_food_description": "Hamburger, on white bun, 1 medium patty",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "beyaz_ekmekli_cheeseburger",
+      "model_class": null,
+      "name_tr": "Beyaz ekmekli, tek orta köfteli cheeseburger",
+      "name_en": "Single-patty cheeseburger on white bun",
+      "aliases": [
+        "Tek köfteli peynirli hamburger"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "beyaz_ekmekli_cheeseburger_fndds_27510241",
+          "name_tr": "Beyaz ekmekli, tek orta köfteli cheeseburger",
+          "name_en": "Single-patty cheeseburger on white bun",
+          "preparation": "Dana köfte, beyaz ekmek ve peynir.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Dana köfte, beyaz ekmek ve peynir. Çift köfte veya soslu çeşitler kapsam dışı. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 296,
+            "protein_g": 17.87,
+            "carbs_total_g": 18.71,
+            "fat_g": 16.15,
+            "fiber_g": 0.6,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "27510241",
+            "fndds_food_code": "27510241",
+            "fdc_id": null,
+            "original_food_description": "Cheeseburger, on white bun, 1 medium patty",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "sade_pismis_makarna",
+      "model_class": null,
+      "name_tr": "Sade pişmiş makarna",
+      "name_en": "Plain cooked pasta",
+      "aliases": [
+        "Sade makarna"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "sade_pismis_makarna_fndds_56130000",
+          "name_tr": "Sade pişmiş makarna",
+          "name_en": "Plain cooked pasta",
+          "preparation": "Zenginleştirilmiş sade makarna ve az tuz.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Zenginleştirilmiş sade makarna ve az tuz. Kuru ağırlık veya soslu makarna için kullanılmaz. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 157,
+            "protein_g": 5.76,
+            "carbs_total_g": 30.68,
+            "fat_g": 0.92,
+            "fiber_g": 1.8,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "56130000",
+            "fndds_food_code": "56130000",
+            "fdc_id": null,
+            "original_food_description": "Pasta, cooked",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "sade_tam_tahilli_makarna",
+      "model_class": null,
+      "name_tr": "Sade pişmiş tam tahıllı makarna",
+      "name_en": "Plain cooked whole-grain pasta",
+      "aliases": [
+        "Sade tam buğday makarnası"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "sade_tam_tahilli_makarna_fndds_56132990",
+          "name_tr": "Sade pişmiş tam tahıllı makarna",
+          "name_en": "Plain cooked whole-grain pasta",
+          "preparation": "Tam buğday makarnası ve tuz.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Tam buğday makarnası ve tuz. Kuru ağırlık ve sos kapsam dışı. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 148,
+            "protein_g": 5.95,
+            "carbs_total_g": 29.89,
+            "fat_g": 1.7,
+            "fiber_g": 3.9,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "56132990",
+            "fndds_food_code": "56132990",
+            "fdc_id": null,
+            "original_food_description": "Pasta, whole grain, cooked",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "domates_soslu_tam_tahilli_makarna",
+      "model_class": null,
+      "name_tr": "Domates soslu tam tahıllı makarna",
+      "name_en": "Whole-grain pasta with tomato sauce",
+      "aliases": [
+        "Domates soslu tam buğday makarnası"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "domates_soslu_tam_tahilli_makarna_fndds_58146602",
+          "name_tr": "Domates soslu tam tahıllı makarna",
+          "name_en": "Whole-grain pasta with tomato sauce",
+          "preparation": "Pişmiş tam buğday makarnası ve spagetti sosu.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Pişmiş tam buğday makarnası ve spagetti sosu. Ev tarifi referansı. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 102,
+            "protein_g": 3.78,
+            "carbs_total_g": 19.47,
+            "fat_g": 1.6,
+            "fiber_g": 2.9,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "58146602",
+            "fndds_food_code": "58146602",
+            "fdc_id": null,
+            "original_food_description": "Pasta, whole grain, with tomato-based sauce, home recipe",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "ev_usulu_etli_lazanya",
+      "model_class": null,
+      "name_tr": "Ev usulü etli lazanya",
+      "name_en": "Homemade meat lasagna",
+      "aliases": [
+        "Etli lazanya"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "ev_usulu_etli_lazanya_fndds_58130015",
+          "name_tr": "Ev usulü etli lazanya",
+          "name_en": "Homemade meat lasagna",
+          "preparation": "Dana kıyma, domates, mozzarella, ricotta ve parmesan.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Dana kıyma, domates, mozzarella, ricotta ve parmesan. Beşamel veya farklı tarifler için ayrı profil gerekir. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 206,
+            "protein_g": 13.63,
+            "carbs_total_g": 13.1,
+            "fat_g": 10.92,
+            "fiber_g": 1.1,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "58130015",
+            "fndds_food_code": "58130015",
+            "fdc_id": null,
+            "original_food_description": "Lasagna with meat, home recipe",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "sebze_tabanli_mercimek_corbasi",
+      "model_class": null,
+      "name_tr": "Sebze tabanlı mercimek çorbası",
+      "name_en": "Vegetable-based lentil soup",
+      "aliases": [
+        "Mercimek çorbası"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "sebze_tabanli_mercimek_corbasi_fndds_41603010",
+          "name_tr": "Sebze tabanlı mercimek çorbası",
+          "name_en": "Vegetable-based lentil soup",
+          "preparation": "Mercimek, su, mirepoix ve yağ.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Mercimek, su, mirepoix ve yağ. Belirli bir Türk usulü kırmızı mercimek çorbası tarifi kabul edilmez. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 60,
+            "protein_g": 3.82,
+            "carbs_total_g": 10.2,
+            "fat_g": 0.69,
+            "fiber_g": 3.7,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "41603010",
+            "fndds_food_code": "41603010",
+            "fdc_id": null,
+            "original_food_description": "Soup, lentil",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "domates_corbasi",
+      "model_class": null,
+      "name_tr": "Domates çorbası (USDA tarifi)",
+      "name_en": "Tomato soup",
+      "aliases": [
+        "USDA domates çorbası"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "domates_corbasi_fndds_74601000",
+          "name_tr": "Domates çorbası (USDA tarifi)",
+          "name_en": "Tomato soup",
+          "preparation": "Domates, püre ve sebze tabanı.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Domates, püre ve sebze tabanı. İncelenen referans bileşenlerinde krema bulunmuyor. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 19,
+            "protein_g": 0.65,
+            "carbs_total_g": 3.64,
+            "fat_g": 0.41,
+            "fiber_g": 0.9,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "74601000",
+            "fndds_food_code": "74601000",
+            "fdc_id": null,
+            "original_food_description": "Soup, tomato",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "eristeli_tavuk_corbasi",
+      "model_class": null,
+      "name_tr": "Erişteli tavuk çorbası",
+      "name_en": "Chicken noodle soup",
+      "aliases": [
+        "Tavuklu erişte çorbası"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "eristeli_tavuk_corbasi_fndds_58403040",
+          "name_tr": "Erişteli tavuk çorbası",
+          "name_en": "Chicken noodle soup",
+          "preparation": "Yumurtalı erişte, tavuk ve sebze.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Yumurtalı erişte, tavuk ve sebze. Terbiyeli çorba ve sade tavuk suyu ayrı varyantlar. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 53,
+            "protein_g": 3.84,
+            "carbs_total_g": 6.21,
+            "fat_g": 1.4,
+            "fiber_g": 0.7,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "58403040",
+            "fndds_food_code": "58403040",
+            "fdc_id": null,
+            "original_food_description": "Soup, chicken noodle",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "hamsili_yunan_salatasi",
+      "model_class": null,
+      "name_tr": "Sossuz Yunan salatası (hamsili USDA tarifi)",
+      "name_en": "Greek salad with anchovy, no dressing",
+      "aliases": [
+        "Hamsili Yunan salatası"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "hamsili_yunan_salatasi_fndds_75146000",
+          "name_tr": "Sossuz Yunan salatası (hamsili USDA tarifi)",
+          "name_en": "Greek salad with anchovy, no dressing",
+          "preparation": "Marul, feta, zeytin, domates, salatalık ve konserve hamsi.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Marul, feta, zeytin, domates, salatalık ve konserve hamsi. Hamsisiz klasik salataya doğrudan uygulanmaz. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 48,
+            "protein_g": 2.75,
+            "carbs_total_g": 4.35,
+            "fat_g": 2.26,
+            "fiber_g": 1.5,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "75146000",
+            "fndds_food_code": "75146000",
+            "fdc_id": null,
+            "original_food_description": "Greek Salad, no dressing",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "mayonezli_ton_baligi_salatasi",
+      "model_class": null,
+      "name_tr": "Mayonezli ton balığı salatası",
+      "name_en": "Tuna salad with mayonnaise",
+      "aliases": [
+        "Mayonezli ton salatası"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "mayonezli_ton_baligi_salatasi_fndds_27450060",
+          "name_tr": "Mayonezli ton balığı salatası",
+          "name_en": "Tuna salad with mayonnaise",
+          "preparation": "Suda konserve ton balığı, kereviz, mayonez ve turşu sosu.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Suda konserve ton balığı, kereviz, mayonez ve turşu sosu. Mayonezsiz çeşide uygulanmaz. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 194,
+            "protein_g": 10.07,
+            "carbs_total_g": 2.89,
+            "fat_g": 15.84,
+            "fiber_g": 0.4,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "27450060",
+            "fndds_food_code": "27450060",
+            "fdc_id": null,
+            "original_food_description": "Tuna salad, made with mayonnaise",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "tabule",
+      "model_class": null,
+      "name_tr": "Tabule (bulgurlu maydanoz salatası)",
+      "name_en": "Tabbouleh",
+      "aliases": [
+        "Tabbouli"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "tabule_fndds_58175110",
+          "name_tr": "Tabule (bulgurlu maydanoz salatası)",
+          "name_en": "Tabbouleh",
+          "preparation": "Bulgur, maydanoz, taze domates, limon ve zeytinyağı.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Bulgur, maydanoz, taze domates, limon ve zeytinyağı. Kısırla birleştirilmez. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 127,
+            "protein_g": 1.64,
+            "carbs_total_g": 9.65,
+            "fat_g": 9.66,
+            "fiber_g": 1.8,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "58175110",
+            "fndds_food_code": "58175110",
+            "fdc_id": null,
+            "original_food_description": "Tabbouleh",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "moussaka",
+      "model_class": null,
+      "name_tr": "Kıymalı patlıcan güveci (USDA moussaka tarifi)",
+      "name_en": "Eggplant and meat casserole (moussaka)",
+      "aliases": [
+        "Musakka (USDA moussaka tarifi)"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "moussaka_fndds_77316600",
+          "name_tr": "Kıymalı patlıcan güveci (USDA moussaka tarifi)",
+          "name_en": "Eggplant and meat casserole (moussaka)",
+          "preparation": "Patlıcan, dana kıyma, domates ve yumurtalı yoğurt-parmesan üst katmanı.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Patlıcan, dana kıyma, domates ve yumurtalı yoğurt-parmesan üst katmanı. Karnıyarık veya Hünkâr Beğendi kapsamına alınmaz. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 96,
+            "protein_g": 7.11,
+            "carbs_total_g": 4.67,
+            "fat_g": 5.53,
+            "fiber_g": 1.5,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "77316600",
+            "fndds_food_code": "77316600",
+            "fdc_id": null,
+            "original_food_description": "Eggplant and meat casserole",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "derisiz_izgara_tavuk_gogsu",
+      "model_class": null,
+      "name_tr": "Derisiz sossuz ızgara tavuk göğsü",
+      "name_en": "Skinless grilled chicken breast without sauce",
+      "aliases": [
+        "Sossuz ızgara tavuk göğsü"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "derisiz_izgara_tavuk_gogsu_fndds_24123301",
+          "name_tr": "Derisiz sossuz ızgara tavuk göğsü",
+          "name_en": "Skinless grilled chicken breast without sauce",
+          "preparation": "Derisiz göğüs ve az miktarda bitkisel yağ.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Derisiz göğüs ve az miktarda bitkisel yağ. Paneli veya soslu tavuk kapsam dışı. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 176,
+            "protein_g": 29.62,
+            "carbs_total_g": 0,
+            "fat_g": 5.45,
+            "fiber_g": 0,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "24123301",
+            "fndds_food_code": "24123301",
+            "fdc_id": null,
+            "original_food_description": "Chicken breast, grilled without sauce, skin not eaten",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "firin_tavuk_gogsu",
+      "model_class": null,
+      "name_tr": "Derisi yenmeyen fırınlanmış tavuk göğsü",
+      "name_en": "Oven-cooked chicken breast, skin not eaten",
+      "aliases": [
+        "Derisiz fırın tavuk göğsü"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "firin_tavuk_gogsu_fndds_24122131",
+          "name_tr": "Derisi yenmeyen fırınlanmış tavuk göğsü",
+          "name_en": "Oven-cooked chicken breast, skin not eaten",
+          "preparation": "Derisiz göğüs ve tuz.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Derisiz göğüs ve tuz. Kaynak fırın, üstten ızgara ve rosto yöntemlerini birlikte kapsıyor. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 161,
+            "protein_g": 30.22,
+            "carbs_total_g": 0,
+            "fat_g": 3.52,
+            "fiber_g": 0,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "24122131",
+            "fndds_food_code": "24122131",
+            "fdc_id": null,
+            "original_food_description": "Chicken breast, baked, broiled, or roasted, skin not eaten, from raw",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "izgara_sirloin_biftek",
+      "model_class": null,
+      "name_tr": "Izgara sirloin biftek (yağsız kısmı yenmiş)",
+      "name_en": "Grilled sirloin steak, lean portion eaten",
+      "aliases": [
+        "Sirloin biftek"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "izgara_sirloin_biftek_fndds_21102170",
+          "name_tr": "Izgara sirloin biftek (yağsız kısmı yenmiş)",
+          "name_en": "Grilled sirloin steak, lean portion eaten",
+          "preparation": "Kaynak adı yağsız yenimi belirtiyor.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Kaynak adı yağsız yenimi belirtiyor. Bileşen modeli yüzde 70 yağsız ve yüzde 30 yağlı alt referans içeriyor. Tamamen kırpılmış et ölçümü gibi kullanılmamalı. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 216,
+            "protein_g": 28.05,
+            "carbs_total_g": 0,
+            "fat_g": 11.32,
+            "fiber_g": 0,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "21102170",
+            "fndds_food_code": "21102170",
+            "fdc_id": null,
+            "original_food_description": "Beef, steak, sirloin, lean only eaten",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "izgara_somon",
+      "model_class": null,
+      "name_tr": "Izgara somon",
+      "name_en": "Grilled salmon",
+      "aliases": [
+        "Izgara somon balığı"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "izgara_somon_fndds_26137123",
+          "name_tr": "Izgara somon",
+          "name_en": "Grilled salmon",
+          "preparation": "Atlantik ve pembe somon karışımı, yağ ve tuz.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Atlantik ve pembe somon karışımı, yağ ve tuz. Türe özgü veya yağsız referans sayılmaz. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 259,
+            "protein_g": 25.92,
+            "carbs_total_g": 0,
+            "fat_g": 16.48,
+            "fiber_g": 0,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "26137123",
+            "fndds_food_code": "26137123",
+            "fdc_id": null,
+            "original_food_description": "Fish, salmon, grilled",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "suda_konserve_ton_baligi",
+      "model_class": null,
+      "name_tr": "Suda konserve ton balığı (süzülmüş)",
+      "name_en": "Water-packed canned tuna, drained",
+      "aliases": [
+        "Suda ton balığı konservesi"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "suda_konserve_ton_baligi_fndds_26155110",
+          "name_tr": "Suda konserve ton balığı (süzülmüş)",
+          "name_en": "Water-packed canned tuna, drained",
+          "preparation": "Suda konserve açık renk ton balığının süzülmüş katı kısmı.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Suda konserve açık renk ton balığının süzülmüş katı kısmı. Yağda konserve ve salamura sıvısı kapsam dışı. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 85,
+            "protein_g": 19,
+            "carbs_total_g": 0.08,
+            "fat_g": 0.94,
+            "fiber_g": 0,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "26155110",
+            "fndds_food_code": "26155110",
+            "fdc_id": null,
+            "original_food_description": "Fish, tuna, canned",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "haslanmis_pose_yumurta",
+      "model_class": null,
+      "name_tr": "Haşlanmış veya poşe bütün yumurta",
+      "name_en": "Boiled or poached whole egg",
+      "aliases": [
+        "Haşlanmış yumurta",
+        "Poşe yumurta"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "haslanmis_pose_yumurta_fndds_31103010",
+          "name_tr": "Haşlanmış veya poşe bütün yumurta",
+          "name_en": "Boiled or poached whole egg",
+          "preparation": "Yalnızca bütün yumurta.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Yalnızca bütün yumurta. Kabuk ve ek yağ yok. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 143,
+            "protein_g": 12.4,
+            "carbs_total_g": 0.96,
+            "fat_g": 9.96,
+            "fiber_g": 0,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "31103010",
+            "fndds_food_code": "31103010",
+            "fdc_id": null,
+            "original_food_description": "Egg, whole, boiled or poached",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "bitkisel_yagda_yumurta",
+      "model_class": null,
+      "name_tr": "Bitkisel yağda pişmiş bütün yumurta",
+      "name_en": "Whole egg fried in vegetable oil",
+      "aliases": [
+        "Bitkisel yağda kızarmış yumurta"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "bitkisel_yagda_yumurta_fndds_31105030",
+          "name_tr": "Bitkisel yağda pişmiş bütün yumurta",
+          "name_en": "Whole egg fried in vegetable oil",
+          "preparation": "Bütün yumurta, bitkisel yağ ve tuz.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Bütün yumurta, bitkisel yağ ve tuz. Tereyağlı veya yağsız versiyon için kullanılmaz. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 192,
+            "protein_g": 11.56,
+            "carbs_total_g": 0.9,
+            "fat_g": 15.81,
+            "fiber_g": 0,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "31105030",
+            "fndds_food_code": "31105030",
+            "fdc_id": null,
+            "original_food_description": "Egg, whole, fried with oil",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "suyla_pismis_yulaf_lapasi",
+      "model_class": null,
+      "name_tr": "Suyla pişmiş yulaf lapası",
+      "name_en": "Oatmeal cooked in water without added fat",
+      "aliases": [
+        "Suyla yulaf lapası"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "suyla_pismis_yulaf_lapasi_fndds_56203056",
+          "name_tr": "Suyla pişmiş yulaf lapası",
+          "name_en": "Oatmeal cooked in water without added fat",
+          "preparation": "Normal veya hızlı yulaf, su ve az tuz.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Normal veya hızlı yulaf, su ve az tuz. Sütlü, aromalı ve kuru yulaf kapsam dışı. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 64,
+            "protein_g": 2.21,
+            "carbs_total_g": 11.36,
+            "fat_g": 1.09,
+            "fiber_g": 1.7,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "56203056",
+            "fndds_food_code": "56203056",
+            "fdc_id": null,
+            "original_food_description": "Oatmeal, regular or quick, made with water, no added fat",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "salamura_yesil_zeytin",
+      "model_class": null,
+      "name_tr": "Salamura yeşil zeytin",
+      "name_en": "Brined green olives",
+      "aliases": [
+        "Salamura zeytin (yeşil)"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "salamura_yesil_zeytin_fndds_75510010",
+          "name_tr": "Salamura yeşil zeytin",
+          "name_en": "Brined green olives",
+          "preparation": "Konserve veya kavanozda salamura yeşil zeytin.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Konserve veya kavanozda salamura yeşil zeytin. 100 g yenilebilir zeytin referansı. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 145,
+            "protein_g": 1.03,
+            "carbs_total_g": 3.84,
+            "fat_g": 15.32,
+            "fiber_g": 3.3,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "75510010",
+            "fndds_food_code": "75510010",
+            "fdc_id": null,
+            "original_food_description": "Olives, green",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "cig_kabuklu_elma",
+      "model_class": null,
+      "name_tr": "Çiğ kabuklu elma",
+      "name_en": "Raw apple with skin",
+      "aliases": [
+        "Çiğ elma"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "cig_kabuklu_elma_fndds_63101000",
+          "name_tr": "Çiğ kabuklu elma",
+          "name_en": "Raw apple with skin",
+          "preparation": "Beş çiğ kabuklu elma çeşidinin referans karışımı.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Beş çiğ kabuklu elma çeşidinin referans karışımı. Tek bir çeşide özgü değil. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 61,
+            "protein_g": 0.17,
+            "carbs_total_g": 14.8,
+            "fat_g": 0.15,
+            "fiber_g": 2.1,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "63101000",
+            "fndds_food_code": "63101000",
+            "fdc_id": null,
+            "original_food_description": "Apple, raw",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "cig_muz",
+      "model_class": null,
+      "name_tr": "Çiğ muz",
+      "name_en": "Raw banana",
+      "aliases": [
+        "Muz"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "cig_muz_fndds_63107010",
+          "name_tr": "Çiğ muz",
+          "name_en": "Raw banana",
+          "preparation": "Farklı olgunluk düzeylerindeki muzun yenilebilir kısmı.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Farklı olgunluk düzeylerindeki muzun yenilebilir kısmı. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 97,
+            "protein_g": 0.74,
+            "carbs_total_g": 22.71,
+            "fat_g": 0.28,
+            "fiber_g": 1.7,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "63107010",
+            "fndds_food_code": "63107010",
+            "fdc_id": null,
+            "original_food_description": "Banana, raw",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "cig_portakal",
+      "model_class": null,
+      "name_tr": "Çiğ portakal",
+      "name_en": "Raw orange",
+      "aliases": [
+        "Portakal"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "cig_portakal_fndds_61119010",
+          "name_tr": "Çiğ portakal",
+          "name_en": "Raw orange",
+          "preparation": "Genel ve göbekli portakal karışımı.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Genel ve göbekli portakal karışımı. Meyve suyu için kullanılmaz. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 50,
+            "protein_g": 0.92,
+            "carbs_total_g": 11.78,
+            "fat_g": 0.14,
+            "fiber_g": 2.2,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "61119010",
+            "fndds_food_code": "61119010",
+            "fdc_id": null,
+            "original_food_description": "Orange, raw",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "cig_cilek",
+      "model_class": null,
+      "name_tr": "Çiğ çilek",
+      "name_en": "Raw strawberries",
+      "aliases": [
+        "Çilek"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "cig_cilek_fndds_63223020",
+          "name_tr": "Çiğ çilek",
+          "name_en": "Raw strawberries",
+          "preparation": "Çiğ yenilebilir çilek.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Çiğ yenilebilir çilek. Reçel, şuruplu ve ek şekerli ürünler kapsam dışı. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 36,
+            "protein_g": 0.64,
+            "carbs_total_g": 7.96,
+            "fat_g": 0.22,
+            "fiber_g": 1.8,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "63223020",
+            "fndds_food_code": "63223020",
+            "fdc_id": null,
+            "original_food_description": "Strawberries, raw",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "cig_armut",
+      "model_class": null,
+      "name_tr": "Çiğ armut",
+      "name_en": "Raw pear",
+      "aliases": [
+        "Armut"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "cig_armut_fndds_63137010",
+          "name_tr": "Çiğ armut",
+          "name_en": "Raw pear",
+          "preparation": "Genel ve Bartlett armut referansı.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Genel ve Bartlett armut referansı. Pişmiş veya şuruplu armut kapsam dışı. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 59,
+            "protein_g": 0.37,
+            "carbs_total_g": 15.18,
+            "fat_g": 0.15,
+            "fiber_g": 3.1,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "63137010",
+            "fndds_food_code": "63137010",
+            "fdc_id": null,
+            "original_food_description": "Pear, raw",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "cig_avokado",
+      "model_class": null,
+      "name_tr": "Çiğ avokado",
+      "name_en": "Raw avocado",
+      "aliases": [
+        "Avokado"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "cig_avokado_fndds_63105010",
+          "name_tr": "Çiğ avokado",
+          "name_en": "Raw avocado",
+          "preparation": "Farklı ticari çeşitlerin çiğ yenilebilir kısmı.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Farklı ticari çeşitlerin çiğ yenilebilir kısmı. Guacamole için kullanılmaz. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 160,
+            "protein_g": 2,
+            "carbs_total_g": 8.53,
+            "fat_g": 14.66,
+            "fiber_g": 6.7,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "63105010",
+            "fndds_food_code": "63105010",
+            "fdc_id": null,
+            "original_food_description": "Avocado, raw",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "cig_kabuklu_salatalik",
+      "model_class": null,
+      "name_tr": "Çiğ kabuklu salatalık",
+      "name_en": "Raw cucumber with peel",
+      "aliases": [
+        "Kabuklu salatalık"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "cig_kabuklu_salatalik_fndds_75111000",
+          "name_tr": "Çiğ kabuklu salatalık",
+          "name_en": "Raw cucumber with peel",
+          "preparation": "Kabuklu çiğ salatalık.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Kabuklu çiğ salatalık. Turşu ve salata sosu kapsam dışı. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 16,
+            "protein_g": 0.62,
+            "carbs_total_g": 2.95,
+            "fat_g": 0.18,
+            "fiber_g": 0.5,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "75111000",
+            "fndds_food_code": "75111000",
+            "fdc_id": null,
+            "original_food_description": "Cucumber, raw",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "cig_domates",
+      "model_class": null,
+      "name_tr": "Çiğ domates",
+      "name_en": "Raw tomatoes",
+      "aliases": [
+        "Taze domates"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "cig_domates_fndds_74101000",
+          "name_tr": "Çiğ domates",
+          "name_en": "Raw tomatoes",
+          "preparation": "Kırmızı, Roma ve üzüm domatesi referans karışımı.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Kırmızı, Roma ve üzüm domatesi referans karışımı. Sos ve salça kapsam dışı. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 20,
+            "protein_g": 0.82,
+            "carbs_total_g": 4.04,
+            "fat_g": 0.31,
+            "fiber_g": 1.2,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "74101000",
+            "fndds_food_code": "74101000",
+            "fdc_id": null,
+            "original_food_description": "Tomatoes, raw",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "cig_havuc",
+      "model_class": null,
+      "name_tr": "Çiğ havuç",
+      "name_en": "Raw carrots",
+      "aliases": [
+        "Havuç"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "cig_havuc_fndds_73101010",
+          "name_tr": "Çiğ havuç",
+          "name_en": "Raw carrots",
+          "preparation": "Olgun ve bebek havuç karışımı.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Olgun ve bebek havuç karışımı. Pişmiş havuç kapsam dışı. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 44,
+            "protein_g": 0.87,
+            "carbs_total_g": 9.68,
+            "fat_g": 0.24,
+            "fiber_g": 2.9,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "73101010",
+            "fndds_food_code": "73101010",
+            "fdc_id": null,
+            "original_food_description": "Carrots, raw",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "yagsiz_pismis_taze_brokoli",
+      "model_class": null,
+      "name_tr": "Yağ eklenmeden pişirilmiş taze brokoli",
+      "name_en": "Fresh broccoli cooked without added fat",
+      "aliases": [
+        "Yağ eklenmemiş pişmiş brokoli"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "yagsiz_pismis_taze_brokoli_fndds_72201211",
+          "name_tr": "Yağ eklenmeden pişirilmiş taze brokoli",
+          "name_en": "Fresh broccoli cooked without added fat",
+          "preparation": "Brokoli ve tuz.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Brokoli ve tuz. Çiğ, donmuş veya yağ eklenen tarif kapsam dışı. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 41,
+            "protein_g": 2.67,
+            "carbs_total_g": 6.51,
+            "fat_g": 0.35,
+            "fiber_g": 2.5,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "72201211",
+            "fndds_food_code": "72201211",
+            "fdc_id": null,
+            "original_food_description": "Broccoli, fresh, cooked, no added fat",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "tam_yagli_inek_sutu",
+      "model_class": null,
+      "name_tr": "Tam yağlı inek sütü (yaklaşık %3,25)",
+      "name_en": "Whole cow's milk, about 3.25% fat",
+      "aliases": [
+        "Tam yağlı süt"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "tam_yagli_inek_sutu_fndds_11111000",
+          "name_tr": "Tam yağlı inek sütü (yaklaşık %3,25)",
+          "name_en": "Whole cow's milk, about 3.25% fat",
+          "preparation": "D vitamini eklenmiş USDA tam süt referansı.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "D vitamini eklenmiş USDA tam süt referansı. Yağ oranı farklı sütlerle birleştirilmez. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 61,
+            "protein_g": 3.27,
+            "carbs_total_g": 4.63,
+            "fat_g": 3.2,
+            "fiber_g": 0,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "11111000",
+            "fndds_food_code": "11111000",
+            "fdc_id": null,
+            "original_food_description": "Milk, whole",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "tam_yagli_sade_yogurt",
+      "model_class": null,
+      "name_tr": "Tam yağlı sade yoğurt",
+      "name_en": "Plain whole-milk yogurt",
+      "aliases": [
+        "Sade tam yağlı yoğurt"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "tam_yagli_sade_yogurt_fndds_11411100",
+          "name_tr": "Tam yağlı sade yoğurt",
+          "name_en": "Plain whole-milk yogurt",
+          "preparation": "Tam yağlı sade yoğurt ve D vitamini bileşeni.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Tam yağlı sade yoğurt ve D vitamini bileşeni. Aromalı ve süzme yoğurt kapsam dışı. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 78,
+            "protein_g": 3.82,
+            "carbs_total_g": 5.57,
+            "fat_g": 4.48,
+            "fiber_g": 0,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "11411100",
+            "fndds_food_code": "11411100",
+            "fdc_id": null,
+            "original_food_description": "Yogurt, whole milk, plain",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "tam_yagli_yunan_yogurdu",
+      "model_class": null,
+      "name_tr": "Tam yağlı sade Yunan tipi süzme yoğurt",
+      "name_en": "Plain whole-milk Greek yogurt",
+      "aliases": [
+        "Tam yağlı Greek yoğurt"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "tam_yagli_yunan_yogurdu_fndds_11411400",
+          "name_tr": "Tam yağlı sade Yunan tipi süzme yoğurt",
+          "name_en": "Plain whole-milk Greek yogurt",
+          "preparation": "Kaynağın tam yağlı sade Greek yoğurdu.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Kaynağın tam yağlı sade Greek yoğurdu. Her yerel süzme yoğurt için aynı bileşim varsayılmaz. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 94,
+            "protein_g": 8.78,
+            "carbs_total_g": 4.75,
+            "fat_g": 4.39,
+            "fiber_g": 0,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "11411400",
+            "fndds_food_code": "11411400",
+            "fdc_id": null,
+            "original_food_description": "Yogurt, Greek, whole milk, plain",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "feta_peyniri",
+      "model_class": null,
+      "name_tr": "Feta peyniri",
+      "name_en": "Feta cheese",
+      "aliases": [
+        "Feta"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "feta_peyniri_fndds_14104400",
+          "name_tr": "Feta peyniri",
+          "name_en": "Feta cheese",
+          "preparation": "Tam sütlü feta referansı.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Tam sütlü feta referansı. Türk beyaz peynirine otomatik aktarılmaz. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 273,
+            "protein_g": 19.71,
+            "carbs_total_g": 5.58,
+            "fat_g": 19.08,
+            "fiber_g": 0,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "14104400",
+            "fndds_food_code": "14104400",
+            "fdc_id": null,
+            "original_food_description": "Cheese, Feta",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "ev_firin_tipi_beyaz_ekmek",
+      "model_class": null,
+      "name_tr": "Ev veya fırın tipi beyaz ekmek (USDA tarifi)",
+      "name_en": "Homemade or bakery white bread",
+      "aliases": [
+        "Fırın tipi beyaz ekmek"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "ev_firin_tipi_beyaz_ekmek_fndds_51101050",
+          "name_tr": "Ev veya fırın tipi beyaz ekmek (USDA tarifi)",
+          "name_en": "Homemade or bakery white bread",
+          "preparation": "Beyaz un, süt, şeker, tereyağı ve bitkisel katı yağ içeren referans.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Beyaz un, süt, şeker, tereyağı ve bitkisel katı yağ içeren referans. Dört bileşenli sade somunla eş tutulmaz. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 272,
+            "protein_g": 10.13,
+            "carbs_total_g": 50.26,
+            "fat_g": 3.44,
+            "fiber_g": 1.7,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "51101050",
+            "fndds_food_code": "51101050",
+            "fdc_id": null,
+            "original_food_description": "Bread, white, made from home recipe or purchased at a bakery",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "ev_firin_tipi_tam_bugday_ekmegi",
+      "model_class": null,
+      "name_tr": "Ev veya fırın tipi tam buğday ekmeği (USDA tarifi)",
+      "name_en": "Homemade or bakery whole-wheat bread",
+      "aliases": [
+        "Fırın tipi tam buğday ekmeği"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "ev_firin_tipi_tam_bugday_ekmegi_fndds_51300140",
+          "name_tr": "Ev veya fırın tipi tam buğday ekmeği (USDA tarifi)",
+          "name_en": "Homemade or bakery whole-wheat bread",
+          "preparation": "Tam buğday unu, süt, şeker ve yağ içeren referans.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Tam buğday unu, süt, şeker ve yağ içeren referans. Farklı un oranları ve sütsüz tarifler kapsam dışı. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 267,
+            "protein_g": 10.38,
+            "carbs_total_g": 46.96,
+            "fat_g": 4.26,
+            "fiber_g": 6.8,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "51300140",
+            "fndds_food_code": "51300140",
+            "fdc_id": null,
+            "original_food_description": "Bread, whole wheat, made from home recipe or purchased at bakery",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "beyaz_pita_ekmegi",
+      "model_class": null,
+      "name_tr": "Beyaz pita ekmeği",
+      "name_en": "White pita bread",
+      "aliases": [
+        "Pita"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "beyaz_pita_ekmegi_fndds_51109100",
+          "name_tr": "Beyaz pita ekmeği",
+          "name_en": "White pita bread",
+          "preparation": "Zenginleştirilmiş beyaz undan pita.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Zenginleştirilmiş beyaz undan pita. Türk ramazan pidesi, lavaş ve simit için kullanılmaz. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 275,
+            "protein_g": 9.1,
+            "carbs_total_g": 55.7,
+            "fat_g": 1.2,
+            "fiber_g": 2.2,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "51109100",
+            "fndds_food_code": "51109100",
+            "fdc_id": null,
+            "original_food_description": "Bread, pita",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "yagsiz_pismis_bulgur",
+      "model_class": null,
+      "name_tr": "Yağ eklenmeden pişirilmiş bulgur",
+      "name_en": "Cooked bulgur without added fat",
+      "aliases": [
+        "Yağ eklenmemiş pişmiş bulgur"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "yagsiz_pismis_bulgur_fndds_56207110",
+          "name_tr": "Yağ eklenmeden pişirilmiş bulgur",
+          "name_en": "Cooked bulgur without added fat",
+          "preparation": "Pişmiş bulgur ve tuz.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Pişmiş bulgur ve tuz. Salçalı pilav veya kısır kapsam dışı. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 83,
+            "protein_g": 3.06,
+            "carbs_total_g": 18.48,
+            "fat_g": 0.24,
+            "fiber_g": 4.5,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "56207110",
+            "fndds_food_code": "56207110",
+            "fdc_id": null,
+            "original_food_description": "Bulgur, no added fat",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
+    },
+    {
+      "food_id": "spanakopita",
+      "model_class": null,
+      "name_tr": "Spanakopita (Yunan usulü ıspanaklı yufka böreği)",
+      "name_en": "Spanakopita (Greek spinach and cheese pie)",
+      "aliases": [
+        "Yunan usulü ıspanaklı yufka böreği"
+      ],
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "spanakopita_fndds_58124250",
+          "name_tr": "Spanakopita (Yunan usulü ıspanaklı yufka böreği)",
+          "name_en": "Spanakopita (Greek spinach and cheese pie)",
+          "preparation": "Ispanak, feta, ricotta, yumurta ve yufka.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Ispanak, feta, ricotta, yumurta ve yufka. Katalogdaki genel Börek sınıfına bağlanmaz. Değerler FNDDS referans tarifine ve yenilebilir kısma aittir.",
+          "nutrients": {
+            "energy_kcal": 212,
+            "protein_g": 8.27,
+            "carbs_total_g": 10.35,
+            "fat_g": 15.15,
+            "fiber_g": 1,
+            "carbs_available_g": null
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "58124250",
+            "fndds_food_code": "58124250",
+            "fdc_id": null,
+            "original_food_description": "Spanakopita",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
             "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
           }
         }

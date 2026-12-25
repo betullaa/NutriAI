@@ -749,6 +749,8 @@ def _reconcile_raw90(name: str, mobile: ValidatedMobileNetOutput) -> HybridDecis
 def _decision_to_response(
     decision: HybridDecision,
     nutrition_fn: Callable[[str], dict[str, Any]],
+    *,
+    unverified_ollama_candidate: str | None = None,
 ) -> FoodAnalysisResponse:
     """HybridDecision nesnesini FoodAnalysisResponse şemasına dönüştürür."""
     nutrition_data: dict[str, Any] = {}
@@ -756,6 +758,7 @@ def _decision_to_response(
         nutrition_data = nutrition_fn(decision.food_name)
 
     return FoodAnalysisResponse(
+        unverified_ollama_candidate=unverified_ollama_candidate,
         status=decision.status,
         source=decision.source,
         confidence_measured=decision.confidence_measured,
@@ -1017,7 +1020,20 @@ async def analyze_food_hybrid(
                 mobile.confidence if mobile else None, mobile.energy_score if mobile else None,
                 branch, decision.status,
             )
-        return _decision_to_response(decision, nutrition_fn)
+        candidate = None
+        if decision.status == "uncertain" and mobile is not None and label is not None:
+            category, _ = _raw90_match(label)
+            normalized = normalize_food_label(label)
+            if category in ("matched", "outside") or (
+                category == "unmapped"
+                and normalized not in AMBIGUOUS_GENERIC_SET
+                and not normalized.endswith((" yemek", " yemegi", " dish", " food", " meal"))
+                and any(char.isalpha() for char in normalized)
+            ):
+                candidate = label
+        return _decision_to_response(
+            decision, nutrition_fn, unverified_ollama_candidate=candidate,
+        )
 
     try:
         recognition = await recognize_fn(processed_image_bytes)

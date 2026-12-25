@@ -29,11 +29,10 @@ def use_temp_catalog(monkeypatch, tmp_path):
 def test_load_catalog_from_another_working_directory(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     catalog = nutrition.load_catalog()
-    assert catalog["catalog_version"] == "1.0.0"
+    assert catalog["catalog_version"] == "1.1.0"
     foods = nutrition.list_foods()
-    assert len({food["food_id"] for food in foods}) == 25
-    assert len({p["profile_id"] for food in foods for p in food["profiles"]}) == 7
-    assert sum(not food["nutrition_available"] for food in foods) == 18
+    assert len({food["food_id"] for food in foods}) == len(foods)
+    assert {BAKLAVA, SARMA, RICE} <= {p["profile_id"] for food in foods for p in food["profiles"]}
 
 
 def test_search_and_absence():
@@ -100,6 +99,17 @@ def test_catalog_rejects_invalid_nutrients(use_temp_catalog, value):
         nutrition.load_catalog()
 
 
+@pytest.mark.parametrize("model_class", ["", "Pizza Class", 25, "baklava"])
+def test_catalog_rejects_invalid_or_duplicate_model_class(use_temp_catalog, model_class):
+    catalog, _, write = use_temp_catalog
+    food = next(food for food in catalog["foods"] if food["food_id"] == "asure")
+    food["model_class"] = model_class
+    write(catalog)
+
+    with pytest.raises(nutrition.NutritionCatalogError, match="model sınıfı"):
+        nutrition.load_catalog()
+
+
 def test_cache_is_reused_and_results_are_isolated(use_temp_catalog):
     catalog, path, write = use_temp_catalog
     write(catalog)
@@ -111,7 +121,7 @@ def test_cache_is_reused_and_results_are_isolated(use_temp_catalog):
     result["source"].clear()
     result["reference_nutrients"].clear()
     path.unlink()
-    assert len(nutrition.list_foods()) == 25
+    assert nutrition.list_foods() == catalog["foods"]
     assert nutrition.calculate_nutrition(BAKLAVA, 100)["nutrients"]["energy_kcal"] == 440
 
 
@@ -131,7 +141,7 @@ def test_reference_examples(profile_id, grams, expected):
     assert result["nutrients"]["carbs_available_g"] is None
 
 
-def test_all_seven_profiles_scale_without_changing_references():
+def test_all_profiles_scale_without_changing_references():
     checked = []
     for food in nutrition.list_foods():
         for profile in food["profiles"]:
@@ -148,7 +158,7 @@ def test_all_seven_profiles_scale_without_changing_references():
                 tuple(reference[k] * 1.75 for k in KEYS)
             )
             assert nutrition.get_profile(profile_id)["nutrients"] == reference
-    assert len(checked) == 7
+    assert len(checked) == 51
 
 
 def test_future_profile_and_zero_nutrient(use_temp_catalog):
@@ -167,7 +177,7 @@ def test_source_and_profile_metadata():
     profile = nutrition.get_profile(BAKLAVA)
     for key in ("preparation", "match_scope", "limitations", "requires_user_confirmation"):
         assert result[key] == profile[key]
-    assert result["catalog_version"] == "1.0.0"
+    assert result["catalog_version"] == "1.1.0"
     assert result["food_name_tr"] == "Baklava"
     assert result["profile_name_tr"] == profile["name_tr"]
     source = result["source"]

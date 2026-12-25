@@ -805,6 +805,10 @@ def test_hybrid_mode_calibrated_ood_hook_below_equal_and_above(monkeypatch):
     ("predicted", "Patlıcanlı yemek", 0.8999, 4.6396, "uncertain", "hybrid", None),
     ("predicted", "Pepperoni Pizza", 0.92, 4.6395, "predicted", "hybrid", "Pepperoni Pizza"),
     ("predicted", "Pepperoni Pizza", 0.92, 4.6396, "uncertain", "hybrid", None),
+    ("predicted", "Sushi", 0.92, 4.6396, "uncertain", "hybrid", None),
+    ("predicted", "Chicken Parmesan", 0.89, 5.0, "uncertain", "hybrid", None),
+    ("predicted", "Baklava", 0.99, 9.0, "uncertain", "hybrid", None),
+    ("predicted", "Turkish Food", 0.99, 9.0, "uncertain", "hybrid", None),
     ("predicted", "Baklava ve Simit", 0.99, 9.0, "uncertain", "hybrid", None),
     ("predicted", "Biber Dolması", 0.99, 9.0, "uncertain", "hybrid", None),
     ("predicted", "unknown", 0.99, 9.0, "error", None, None),
@@ -841,6 +845,13 @@ def test_default_raw90_api_contract(monkeypatch, ollama_status, name, msp, energ
     assert result["confidence_measured"] is measured
     assert result["confidence"] == (msp if measured else 0.0)
     assert len(result["top3_predictions"]) == (3 if measured else 0)
+    expected_candidate = (
+        name if expected == "uncertain" and name in {
+            "Pepperoni Pizza", "Chicken Parmesan", "Baklava", "Biber Dolması", "Sushi",
+        }
+        else None
+    )
+    assert result["unverified_ollama_candidate"] == expected_candidate
 
 
 @pytest.mark.parametrize(("mode", "policy", "legacy_threshold", "expected"), [

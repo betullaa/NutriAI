@@ -172,13 +172,17 @@ def _read_catalog(path):
     profile_index = {}
     model_classes = set()
     for food in foods:
-        _object_with_text(food, ("food_id", "model_class", "name_tr", "name_en"), "Yemek")
+        _object_with_text(food, ("food_id", "name_tr", "name_en"), "Yemek")
+        _require("model_class" in food, "Model sınıfı alanı eksik.")
         food_id = food["food_id"]
         model_class = food["model_class"]
         _require(_valid_id(food_id) and food_id not in food_index,
                  f"Geçersiz veya tekrarlanan yemek kimliği: {food_id}.")
-        _require(_valid_id(model_class) and model_class not in model_classes,
-                 f"Geçersiz veya tekrarlanan model sınıfı: {model_class}.")
+        if model_class is not None:
+            _require(isinstance(model_class, str) and _valid_id(model_class)
+                     and model_class not in model_classes,
+                     f"Geçersiz veya tekrarlanan model sınıfı: {model_class}.")
+            model_classes.add(model_class)
         aliases = food.get("aliases")
         _require(isinstance(aliases, list) and all(isinstance(alias, str) and alias.strip()
                                                    for alias in aliases),
@@ -187,7 +191,6 @@ def _read_catalog(path):
         _require(isinstance(profiles, list) and food.get("nutrition_available") is bool(profiles),
                  f"{food_id}: profil listesi ile besin bulunabilirliği uyuşmuyor.")
         food_index[food_id] = food
-        model_classes.add(model_class)
         for profile in profiles:
             _validate_profile(profile, sources, food_id)
             profile_id = profile["profile_id"]

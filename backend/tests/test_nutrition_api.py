@@ -1,6 +1,7 @@
 """In-process HTTP tests for catalog browsing and confirmed nutrition calculation."""
 
 from io import BytesIO
+import json
 from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
@@ -44,19 +45,22 @@ def test_catalog_contract(client):
     assert set(data) == {
         "schema_version", "catalog_version", "reference_basis_g", "nutrient_definitions", "foods",
     }
-    assert data["catalog_version"] == data["schema_version"] == "1.0.0"
+    assert data["schema_version"] == "1.0.0"
+    assert data["catalog_version"] == "1.1.0"
     assert data["reference_basis_g"] == 100
     assert set(data["nutrient_definitions"]) == {*KEYS, "carbs_available_g"}
-    assert [item["model_class"] for item in data["foods"]] == EXPECTED_25_CLASSES
-    assert {item["food_id"] for item in data["foods"]} == set(EXPECTED_25_CLASSES)
-    assert len(data["foods"]) == 25
-    assert sum(item["profiles"] == [] for item in data["foods"]) == 18
+    linked_foods = [item for item in data["foods"] if item["model_class"] is not None]
+    assert {item["model_class"]: item["food_id"] for item in linked_foods} == {
+        label: label for label in EXPECTED_25_CLASSES
+    }
     profiles = []
     for item in data["foods"]:
         assert item["nutrition_available"] is bool(item["profiles"])
         profiles.extend(item["profiles"])
-    assert len(profiles) == 7
-    assert {profile["profile_id"] for profile in profiles} == PROFILE_IDS
+    assert PROFILE_IDS <= {profile["profile_id"] for profile in profiles}
+    assert len(data["foods"]) == 69
+    assert len(profiles) == 51
+    assert sum(item["model_class"] is None for item in data["foods"]) == 44
     for profile in profiles:
         assert profile["requires_user_confirmation"] is True
         assert profile["limitations"] and profile["preparation"]
@@ -69,6 +73,62 @@ def test_catalog_contract(client):
         assert source["attribution"] and source["source_release"]
         assert "source_file" not in source
     assert str(nutrition.CATALOG_PATH.parent) not in response.text
+
+
+def test_catalog_accepts_foods_without_classifier_links(client, monkeypatch, tmp_path):
+    catalog = nutrition.load_catalog()
+    original_food_count = len(catalog["foods"])
+    for food_id in ("pilot_pizza", "pilot_soup"):
+        catalog["foods"].append({
+            "food_id": food_id,
+            "model_class": None,
+            "name_tr": "Deneme yemeği",
+            "name_en": "Test dish",
+            "aliases": [],
+            "nutrition_available": False,
+            "profiles": [],
+        })
+    path = tmp_path / "foods.json"
+    path.write_text(json.dumps(catalog), encoding="utf-8")
+    monkeypatch.setattr(nutrition, "CATALOG_PATH", path)
+
+    response = client.get(CATALOG)
+    assert response.status_code == 200
+    foods = response.json()["foods"]
+    assert [item["model_class"] for item in foods[:25]] == EXPECTED_25_CLASSES
+    assert [(item["food_id"], item["model_class"]) for item in foods[original_food_count:]] == [
+        ("pilot_pizza", None), ("pilot_soup", None),
+    ]
+    calculation = client.post(CALCULATE, json=VALID)
+    assert calculation.status_code == 200
+    assert calculation.json()["nutrients"]["energy_kcal"] == 660
+
+
+@pytest.mark.parametrize(
+    "food_id,code,reference",
+    [
+        ("pepperonili_pizza", "58106555", (282, 11.74, 31.98, 11.91, 2.30)),
+        ("cig_muz", "63107010", (97, 0.74, 22.71, 0.28, 1.70)),
+        ("suda_konserve_ton_baligi", "26155110", (85, 19, 0.08, 0.94, 0)),
+    ],
+)
+@pytest.mark.parametrize("grams", [100, 175.5])
+def test_new_catalog_profiles_use_fndds_reference(client, food_id, code, reference, grams):
+    profile_id = f"{food_id}_fndds_{code}"
+    response = client.post(CALCULATE, json={**VALID, "profile_id": profile_id, "portion_g": grams})
+    assert response.status_code == 200
+    result = response.json()
+    assert result["food_id"] == food_id
+    assert result["catalog_version"] == "1.1.0"
+    assert result["source"]["source_record_id"] == code
+    assert result["source"]["fdc_id"] is None
+    assert result["reference_basis_g"] == 100
+    assert result["reference_nutrients"]["carbs_available_g"] is None
+    assert result["nutrients"]["carbs_available_g"] is None
+    assert tuple(result["reference_nutrients"][k] for k in KEYS) == reference
+    assert tuple(result["nutrients"][k] for k in KEYS) == pytest.approx(
+        tuple(value * grams / 100 for value in reference)
+    )
 
 
 @pytest.mark.parametrize(
@@ -86,7 +146,7 @@ def test_calculation_examples(client, profile_id, grams, expected):
     assert data["profile_id"] == profile_id
     assert data["portion_g"] == grams
     assert data["reference_basis_g"] == 100
-    assert data["catalog_version"] == "1.0.0"
+    assert data["catalog_version"] == "1.1.0"
     assert tuple(data["nutrients"][key] for key in KEYS) == pytest.approx(expected)
     assert data["nutrients"]["carbs_available_g"] is None
     assert data["reference_nutrients"] == nutrition.get_profile(profile_id)["nutrients"]

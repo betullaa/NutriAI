@@ -182,13 +182,53 @@ void main() {
     });
 
     test('farklı yemeklerde tekrarlanan profil kimliği reddedilir', () {
-      final other = _baklava()..['food_id'] = 'baska_yemek';
+      final other = _baklava()
+        ..['food_id'] = 'baska_yemek'
+        ..['model_class'] = null;
       expect(
         () => NutritionCatalog.fromJson(
           _catalog()..['foods'] = [_baklava(), other],
         ),
         throwsFormatException,
       );
+    });
+
+    test('model sınıfı null olan kayıt eski v1 kayıtla birlikte okunur', () {
+      final independent = _baklava()
+        ..['food_id'] = 'pepperonili_pizza'
+        ..['name_en'] = 'Pepperoni pizza'
+        ..['profiles'] = [
+          _profile()
+            ..['profile_id'] = 'pepperonili_pizza_fndds_58106555'
+            ..['source'] = (_source()
+              ..['source_record_id'] = '58106555'
+              ..['fndds_food_code'] = '58106555'
+              ..['fdc_id'] = null
+              ..['source_url'] = 'https://fdc.nal.usda.gov/download-datasets/'),
+        ]
+        ..['model_class'] = null;
+      final catalog = NutritionCatalog.fromJson(
+        _catalog()
+          ..['catalog_version'] = '1.1.0'
+          ..['foods'] = [_asure(), independent],
+      );
+      expect(catalog.catalogVersion, '1.1.0');
+      expect(catalog.foods.map((food) => food.modelClass), ['asure', null]);
+      expect(catalog.foods.last.profiles.single.source.fdcId, isNull);
+    });
+
+    test('geçersiz ve tekrarlanan model sınıfları reddedilir', () {
+      for (final invalid in ['', 'Pilot Class', 25, 'asure']) {
+        final other = _asure()
+          ..['food_id'] = 'pilot'
+          ..['model_class'] = invalid;
+        expect(
+          () => NutritionCatalog.fromJson(
+            _catalog()..['foods'] = [_asure(), other],
+          ),
+          throwsFormatException,
+        );
+      }
     });
 
     for (final invalid in [

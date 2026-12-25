@@ -100,6 +100,8 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
   bool _isLoadingCatalog = false;
   String? _catalogError;
   int _catalogRequestId = 0;
+  final GlobalKey _foodSelectionPanelKey = GlobalKey();
+  int _foodSearchRevision = 0;
   _FoodSelectionMode? _foodSelectionMode;
   String _foodSearch = '';
   CatalogFood? _foodCandidate;
@@ -443,6 +445,23 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
     );
   }
 
+  String? _safeCatalogQuery(Object? raw) {
+    final name = _safeServerText(raw, maxLength: 100);
+    if (name == null ||
+        RegExp(r'[\x00-\x1F\x7F-\x9F\u202A-\u202E\u2066-\u2069]').hasMatch(name)) {
+      return null;
+    }
+    return name;
+  }
+
+  Widget _catalogSearchButton(String query) => OutlinedButton.icon(
+    onPressed: _catalogRefreshMessage != null || _isLoadingCatalog
+        ? null
+        : () => _openFoodSelection(_FoodSelectionMode.manual, initialQuery: query),
+    icon: const Icon(Icons.search),
+    label: const Text('Katalogda ara'),
+  );
+
   Widget _buildAnalysisResult() {
     final result = _analysisResult;
     if (result == null) return const SizedBox.shrink();
@@ -461,7 +480,7 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
                   'Lütfen bir yemek fotoğrafı seç.',
         );
       case 'uncertain':
-        return _buildStatusCard(
+        final uncertain = _buildStatusCard(
           icon: Icons.help_outline_rounded,
           background: NutriColors.accentSurface,
           status: NutriStatus.warning,
@@ -469,6 +488,20 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
           message: serverMessage ??
               'Fotoğraftaki yemek güvenilir şekilde belirlenemedi. '
                   'Daha net bir fotoğrafla tekrar dene.',
+        );
+        final candidate = result['source'] == 'hybrid'
+            ? _safeCatalogQuery(result['unverified_ollama_candidate'])
+            : null;
+        if (candidate == null) return uncertain;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            uncertain,
+            const SizedBox(height: NutriSpacing.sm),
+            Text('Görsel yapay zekâ önerisi: $candidate'),
+            const Text('Bu öneri hibrit sistem tarafından doğrulanmadı.'),
+            _catalogSearchButton(candidate),
+          ],
         );
       case 'error':
         return _buildStatusCard(
@@ -509,6 +542,7 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
     final hasMeasuredScore = _resolveHasMeasuredScore(result, source);
     final confidence = result['confidence'];
     final title = _resolveFoodTitle(result);
+    final catalogQuery = _openEndedCatalogQuery(result);
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -564,6 +598,10 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
             _disclaimerForSource(source, hasMeasuredScore: hasMeasuredScore),
             style: const TextStyle(color: _muted, fontSize: 12, height: 1.5),
           ),
+          if (catalogQuery != null) ...[
+            const SizedBox(height: NutriSpacing.sm),
+            _catalogSearchButton(catalogQuery),
+          ],
         ],
       ),
     );
@@ -741,12 +779,24 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
     }
   }
 
-  void _openFoodSelection(_FoodSelectionMode mode) {
+  void _openFoodSelection(_FoodSelectionMode mode, {String? initialQuery}) {
     if (_catalogRefreshMessage != null || _isLoadingCatalog) return;
     setState(() {
       _closeFoodSelection();
       _foodSelectionMode = mode;
+      if (initialQuery != null) {
+        _foodSearch = initialQuery;
+        _foodSearchRevision++;
+      }
     });
+    if (initialQuery != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final panel = _foodSelectionPanelKey.currentContext;
+        if (mounted && panel != null && _foodSelectionMode == mode) {
+          unawaited(Scrollable.ensureVisible(panel));
+        }
+      });
+    }
     unawaited(_loadNutritionCatalog());
   }
 
@@ -789,7 +839,49 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
   }
 
   String _foodSearchKey(String text) =>
-      text.replaceAll('I', 'ı').replaceAll('İ', 'i').toLowerCase();
+      text.trim().replaceAll('İ', 'i').toLowerCase().replaceAll('ı', 'i');
+
+  Iterable<String> _catalogFoodNames(CatalogFood food) sync* {
+    yield food.nameTr;
+    yield food.nameEn;
+    yield* food.aliases;
+  }
+
+  String? _openEndedCatalogQuery(Map<String, dynamic> result) {
+    if (_resolveAnalysisStatus(result) != 'predicted') {
+      return null;
+    }
+    if (result['source'] != 'ollama' &&
+        (result['source'] != 'hybrid' ||
+            result['confidence_measured'] == true)) {
+      return null;
+    }
+    final name = _resolveFoodTitle(result);
+    return name == 'Bilinmeyen yemek' ? null : _safeCatalogQuery(name);
+  }
+
+  String? _openEndedCatalogStatus() {
+    final result = _analysisResult;
+    final query = result == null ? null : _openEndedCatalogQuery(result);
+    if (query == null) return null;
+    final catalog = _nutritionCatalog;
+    if (catalog == null || _catalogRefreshMessage != null) {
+      return 'Katalog eşleşmesini kontrol etmek için manuel yemek aramasını açın.';
+    }
+    final name = _foodSearchKey(query);
+    final matches = catalog.foods.where(
+      (food) => _catalogFoodNames(food).any(
+        (candidate) => _foodSearchKey(candidate) == name,
+      ),
+    );
+    if (matches.isEmpty) {
+      return 'Bu yemek adı katalogda bulunamadı. Manuel yemek aramasını kullanabilirsiniz.';
+    }
+    if (matches.length > 1) {
+      return 'Katalogda bu ada uyan birden fazla yemek var. Manuel olarak seçim yapın.';
+    }
+    return 'Katalogda bu ada uyan bir kayıt var. Yemeği manuel olarak seçip onaylayın.';
+  }
 
   String _profileAvailability(CatalogFood food) => food.nutritionAvailable
       ? 'Doğrulanmış besin profili mevcut.'
@@ -801,12 +893,17 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
     final suggestedClasses = _suggestedFoodClasses();
     final refreshMessage = _catalogRefreshMessage;
     final catalogActionsBlocked = _isLoadingCatalog || refreshMessage != null;
+    final catalogStatus = _openEndedCatalogStatus();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const NutriSectionHeading('Yemek onayı'),
         const SizedBox(height: NutriSpacing.sm),
+        if (catalogStatus != null) ...[
+          Semantics(liveRegion: true, child: Text(catalogStatus)),
+          const SizedBox(height: NutriSpacing.sm),
+        ],
         OutlinedButton.icon(
           onPressed: catalogActionsBlocked || mode == _FoodSelectionMode.manual
               ? null
@@ -1263,7 +1360,11 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
         ? const <CatalogFood>[]
         : isManual
         ? catalog.foods
-              .where((food) => _foodSearchKey(food.nameTr).contains(query))
+              .where(
+                (food) => _catalogFoodNames(food).any(
+                  (name) => _foodSearchKey(name).contains(query),
+                ),
+              )
               .toList()
         : [
             for (final code in suggestedClasses)
@@ -1293,6 +1394,7 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
     }
 
     return Card(
+      key: _foodSelectionPanelKey,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -1318,11 +1420,17 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
               ),
             ] else if (catalog != null) ...[
               if (isManual)
-                TextFormField(
-                  key: const ValueKey('nutrition-food-search'),
-                  initialValue: _foodSearch,
-                  decoration: const InputDecoration(labelText: 'Yemek ara'),
-                  onChanged: (value) => setState(() => _foodSearch = value),
+                KeyedSubtree(
+                  key: ValueKey(_foodSearchRevision),
+                  child: TextFormField(
+                    key: const ValueKey('nutrition-food-search'),
+                    initialValue: _foodSearch,
+                    decoration: const InputDecoration(labelText: 'Yemek ara'),
+                    onChanged: (value) => setState(() {
+                      _foodSearch = value;
+                      _foodCandidate = null;
+                    }),
+                  ),
                 ),
               if (foods.isEmpty)
                 Padding(

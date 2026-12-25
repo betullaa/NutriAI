@@ -419,6 +419,145 @@ void main() {
   }
 
   testWidgets(
+    'Açık uçlu tahmin ayrı kalır ve modelden bağımsız yemek seçilir',
+    (tester) async {
+      final independent = _asure()
+        ..['food_id'] = 'pilot'
+        ..['model_class'] = null
+        ..['name_tr'] = 'Ispanaklı deneme yemeği'
+        ..['name_en'] = 'Spinach test dish'
+        ..['aliases'] = ['Yeşil örnek', 'Ortak ad'];
+      final api = _Api(
+        analysisReply: () async => _json(
+          _predicted(
+            source: 'hybrid',
+            foodName: 'Pepperoni Pizza',
+            displayName: 'Pepperoni Pizza',
+            measured: false,
+          ),
+        ),
+        catalogReply: () async => _json(
+          _catalog()
+            ..['foods'] = [
+              _asure()..['aliases'] = ['Ortak ad'],
+              independent,
+            ],
+        ),
+      );
+      await _open(tester, api, _Picker());
+      await _choosePhoto(tester);
+      await _analyze(tester);
+      expect(_label('Pepperoni Pizza'), findsOneWidget);
+      expect(find.textContaining('Model puanı:'), findsNothing);
+      expect(_label(_suggestions), findsNothing);
+      expect(api.catalogCalls, 0);
+      await _tap(tester, _label('Katalogda ara'));
+      expect(tester.widget<TextFormField>(_search).initialValue, 'Pepperoni Pizza');
+      expect(
+        find.textContaining('Bu yemek adı katalogda bulunamadı.'),
+        findsOneWidget,
+      );
+      expect(_label('Aramanıza uygun yemek bulunamadı.'), findsOneWidget);
+      expect(_profilePicker, findsNothing);
+      await tester.ensureVisible(_search);
+      await tester.enterText(_search, 'ORTAK AD');
+      await tester.pumpAndSettle();
+      expect(_food('asure'), findsOneWidget);
+      expect(_food('pilot'), findsOneWidget);
+      expect(_label(_approved), findsNothing);
+      for (final query in ['SPINACH', 'YEŞİL ÖRNEK', 'ISPANAKLI']) {
+        await tester.enterText(_search, query);
+        await tester.pumpAndSettle();
+        expect(_food('asure'), findsNothing);
+        expect(_food('pilot'), findsOneWidget);
+        expect(_label(_approved), findsNothing);
+      }
+      await _tap(tester, _food('pilot'));
+      expect(_label(_approved), findsNothing);
+      await _tap(tester, _label(_confirm));
+      expect(_label(_approved), findsOneWidget);
+      expect(_label(_missingProfile), findsOneWidget);
+      expect(find.byType(TextFormField), findsNothing);
+      expect(_label('Pepperoni Pizza'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Belirsiz pizza adayı aramayı açar ve onay gerektirir', (
+    tester,
+  ) async {
+    final pizza = _baklava()
+      ..['food_id'] = 'pepperonili_pizza'
+      ..['model_class'] = null
+      ..['name_tr'] = 'Pepperonili pizza'
+      ..['name_en'] = 'Pepperoni pizza'
+      ..['profiles'] = [
+        _profile()
+          ..['profile_id'] = 'pizza_ince'
+          ..['name_tr'] = 'İnce hamurlu pizza',
+        _profile()
+          ..['profile_id'] = 'pizza_orta'
+          ..['name_tr'] = 'Orta kalınlıkta pizza',
+      ];
+    final api = _Api(
+      analysisReply: () async => _json({
+        'status': 'uncertain',
+        'source': 'hybrid',
+        'unverified_ollama_candidate': 'Pepperoni Pizza',
+      }),
+      catalogReply: () async => _json(_catalog()..['foods'] = [pizza, _asure()]),
+    );
+    await _open(tester, api, _Picker());
+    await _choosePhoto(tester);
+    await _analyze(tester);
+    expect(_label('Sonuç belirsiz'), findsOneWidget);
+    expect(_label('Görsel yapay zekâ önerisi: Pepperoni Pizza'), findsOneWidget);
+    expect(find.textContaining('Model puanı:'), findsNothing);
+    expect(api.catalogCalls, 0);
+    await _tap(tester, _label('Katalogda ara'));
+    expect(
+      tester.widget<TextFormField>(_search).initialValue,
+      'Pepperoni Pizza',
+    );
+    expect(_food('pepperonili_pizza'), findsOneWidget);
+    expect(_label(_approved), findsNothing);
+    expect(_profilePicker, findsNothing);
+    await tester.ensureVisible(_search);
+    await tester.enterText(_search, 'Eşleşmeyen yemek');
+    await tester.pumpAndSettle();
+    expect(_label('Aramanıza uygun yemek bulunamadı.'), findsOneWidget);
+    await tester.enterText(_search, 'pepperoni');
+    await tester.pumpAndSettle();
+    await _tap(tester, _food('pepperonili_pizza'));
+    expect(_profilePicker, findsNothing);
+    await _tap(tester, _label(_confirm));
+    expect(_label(_approved), findsOneWidget);
+    expect(_portionField, findsNothing);
+    await _tap(tester, _profilePicker);
+    expect(_label('İnce hamurlu pizza').last, findsOneWidget);
+    await _tap(tester, _label('Orta kalınlıkta pizza').last);
+    expect(_portionInput(tester), isEmpty);
+    expect(_approvalWidget(tester).onChanged, isNull);
+  });
+
+  for (final response in <Json>[
+    {'status': 'uncertain', 'source': 'hybrid'},
+    {'status': 'uncertain', 'source': 'hybrid', 'unverified_ollama_candidate': 25},
+    {'status': 'not_food', 'source': 'hybrid', 'unverified_ollama_candidate': 'Pizza'},
+    {'status': 'error', 'source': 'hybrid', 'unverified_ollama_candidate': 'Pizza'},
+  ]) {
+    testWidgets('Uygun olmayan aday arama eylemi üretmez: $response', (
+      tester,
+    ) async {
+      final api = _Api(analysisReply: () async => _json(response));
+      await _open(tester, api, _Picker());
+      await _choosePhoto(tester);
+      await _analyze(tester);
+      expect(_label('Katalogda ara'), findsNothing);
+      expect(_label(_manual), findsOneWidget);
+    });
+  }
+
+  testWidgets(
     'Görünen ad ve eksik ya da geçersiz Top-3 kodu katalog kimliği olmaz',
     (tester) async {
       final api = _Api(

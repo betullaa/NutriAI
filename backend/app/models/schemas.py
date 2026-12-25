@@ -16,6 +16,15 @@ class TopPrediction(BaseModel):
 
 class FoodAnalysisResponse(BaseModel):
     """Yemek analiz sonucu yanıt modeli."""
+    unverified_ollama_candidate: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=100,
+        description=(
+            "Belirsiz hibrit sonuçta Ollama'nın doğrulanmamış tekil yemek adı. "
+            "Katalog eşleşmesi veya ölçülmüş güven puanı içermez."
+        ),
+    )
     status: Optional[
         Literal["predicted", "not_food", "uncertain", "error"]
     ] = Field(
@@ -196,7 +205,7 @@ class CatalogNutritionProfile(NutritionProfileDetails):
 
 class NutritionCatalogFood(BaseModel):
     food_id: str
-    model_class: str
+    model_class: str | None
     name_tr: str
     name_en: str
     aliases: list[str]

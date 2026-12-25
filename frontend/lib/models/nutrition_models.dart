@@ -12,10 +12,16 @@ final class NutritionCatalog {
       json.required<List<Object?>>('foods').map(CatalogFood.fromJson),
     );
     final foodIds = <String>{};
+    final modelClasses = <String>{};
     final profileIds = <String>{};
     for (final food in foods) {
       if (!foodIds.add(food.foodId)) {
         json.reject('foods', 'tekrarlanan yemek kimliği');
+      }
+      if (food.modelClass case final String modelClass) {
+        if (!modelClasses.add(modelClass)) {
+          json.reject('foods', 'tekrarlanan model sınıfı');
+        }
       }
       for (final profile in food.profiles) {
         if (!profileIds.add(profile.profileId)) {
@@ -75,7 +81,9 @@ final class CatalogFood {
 
   CatalogFood._(_Json json)
     : foodId = json.identifier('food_id'),
-      modelClass = json.identifier('model_class'),
+      modelClass = json.field('model_class') == null
+          ? null
+          : json.identifier('model_class'),
       nameTr = json.text('name_tr'),
       nameEn = json.text('name_en'),
       aliases = List<String>.unmodifiable(
@@ -94,7 +102,7 @@ final class CatalogFood {
   }
 
   final String foodId;
-  final String modelClass;
+  final String? modelClass;
   final String nameTr;
   final String nameEn;
   final List<String> aliases;
