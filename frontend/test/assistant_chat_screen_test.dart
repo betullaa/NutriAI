@@ -37,6 +37,39 @@ http.Response _reply(String text) =>
     http.Response.bytes(utf8.encode(jsonEncode({'reply': text})), 200);
 
 void main() {
+  testWidgets('güvenli yanıt normal mesajdır ve takip isteğine geçmiş eklenir', (
+    tester,
+  ) async {
+    const first = 'Yumurta alerjim var.';
+    const safeReply = 'Sağlık durumunuz veya alerjiniz için uzmanınıza danışın.';
+    final requests = <Object?>[];
+    await http.runWithClient(
+      () async {
+        await _open(tester);
+        await tester.enterText(_composer, first);
+        await tester.pump();
+        await tester.tap(_send);
+        await tester.pumpAndSettle();
+        expect(find.text(safeReply), findsOneWidget);
+        await tester.enterText(_composer, 'Peki yumurta yiyebilir miyim?');
+        await tester.pump();
+        await tester.tap(_send);
+        await tester.pumpAndSettle();
+        expect(requests.last, {
+          'message': 'Peki yumurta yiyebilir miyim?',
+          'history': [
+            {'role': 'user', 'content': first},
+            {'role': 'assistant', 'content': safeReply},
+          ],
+        });
+      },
+      () => MockClient((request) async {
+        requests.add(jsonDecode(utf8.decode(request.bodyBytes)));
+        return _reply(safeReply);
+      }),
+    );
+  });
+
   testWidgets(
     'örnek soru yalnızca taslağı doldurur; açık gönderim tek istek açar',
     (tester) async {

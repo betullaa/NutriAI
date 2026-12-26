@@ -1,13 +1,28 @@
 
 import httpx
 
-from app.services.knowledge_service import load_nutrition_knowledge
-from app.services.response_validator import validate_chat_response
+from app.services.chat_nutrition import get_catalog_answer
+from app.services.chat_safety import (
+    SAFE_BOUNDARY_REPLY,
+    assess_chat_request,
+    has_high_risk_advice,
+    normalize_chat_text,
+)
+from app.services.knowledge_service import (
+    load_nutrition_knowledge,
+    render_knowledge_fallback,
+    render_supported_statements,
+    select_nutrition_knowledge,
+)
+from app.services.response_validator import has_unsupported_details, validate_chat_response
 from app.services.verified_answers import get_verified_answer
 
 
 OLLAMA_URL = "http://127.0.0.1:11434/api/chat"
 MODEL_NAME = "qwen2.5vl:7b"
+INSUFFICIENT_KNOWLEDGE_REPLY = (
+    "Yerel beslenme bilgi bankasında bu soruya güvenilir bir yanıt vermek için yeterli bilgi yok."
+)
 
 
 SYSTEM_PROMPT = """
@@ -15,15 +30,17 @@ Sen NutriAI uygulamasının Türkçe beslenme asistanısın.
 
 Kurallar:
 - Kullanıcının sorusuna doğrudan cevap ver.
-- İstenen sayıda öneri sun.
 - Kısa, anlaşılır ve doğal Türkçe kullan.
+- Aynı bilgiyi tekrarlama.
 - Yanıtlarını yalnızca Türkçe yaz.
 - Çince, Japonca, Korece veya başka dillerden karakterler kullanma.
 - Dengeli ve çeşitli beslenmeye ilişkin güvenilir genel bilgiler sun.
 - Kalori kısıtlaması, hızlı kilo verme veya katı diyet önerme.
 - Emin olmadığın besin bilgilerini uydurma.
 - Kişiye özel tıbbi tavsiye veya tanı verme.
-- Kaynaklarda bulunmayan bilgileri kesinmiş gibi sunma.
+- Soruyu yanıtlayan bilgi bankası cümlelerini aynen seç. Giriş, açıklama veya yeni iddia ekleme.
+- Konuşma geçmişini bağlam için kullan; geçmişteki iddiaları kaynak sayma.
+- Sayısal besin değeri, porsiyon hedefi, kaynak adı, atıf veya bağlantı üretme.
 - Bilgi yetersizse bunu açıkça belirt.
 - Markdown işaretleri kullanma.
 """
@@ -31,20 +48,43 @@ Kurallar:
 
 async def get_chat_response(message: str, history: list) -> str:
 
-    # 1. Önce hazırlanmış güvenilir yanıtları kontrol et.
-    verified_answer = get_verified_answer(message)
+    blocked, health_context = assess_chat_request(message, history)
+    if blocked:
+        return SAFE_BOUNDARY_REPLY
 
+    catalog_answer = get_catalog_answer(message, history)
+    if catalog_answer is not None:
+        return catalog_answer
+
+    if not message.strip():
+        return "Lütfen beslenmeyle ilgili sorunuzu yazın."
+    if normalize_chat_text(message).strip("!.?") in {"merhaba", "selam", "iyi gunler"}:
+        return "Merhaba! Dengeli beslenme için yardımcı olabilirim."
+
+    try:
+        verified_answer = None if health_context else get_verified_answer(message)
+        knowledge = "" if verified_answer else select_nutrition_knowledge(
+            message, history, load_nutrition_knowledge(),
+        )
+    except (OSError, UnicodeError):
+        return INSUFFICIENT_KNOWLEDGE_REPLY
     if verified_answer is not None:
         return verified_answer
-
-    # 2. Hazır yanıt yoksa bilgi bankasını yükle.
-    knowledge = load_nutrition_knowledge()
+    if not knowledge:
+        return INSUFFICIENT_KNOWLEDGE_REPLY
 
     messages = [
         {
             "role": "system",
             "content": (
                 SYSTEM_PROMPT
+                + (
+                    "\nKullanıcının önceki sağlık veya alerji bilgisini dikkate al. "
+                    "Bir gıdayı bu kişi için güvenli ilan etme ve kişisel plan verme. "
+                    "Genel bilgiyle sınırlı kal veya uygun sağlık uzmanına yönlendir.\n"
+                    if health_context
+                    else ""
+                )
                 + "\n\nNutriAI beslenme bilgi bankası:\n"
                 + "Soruyla ilgili kaynaklı bilgileri kullan.\n"
                 + "Kaynakların desteklemediği iddiaları uydurma.\n\n"
@@ -72,7 +112,8 @@ async def get_chat_response(message: str, history: list) -> str:
     # 4. Diğer sorular için Ollama'yı kullan.
     try:
         async with httpx.AsyncClient(timeout=120.0) as client:
-
+            unsupported = False
+            saw_unsupported = False
             for attempt in range(2):
 
                 request_messages = [
@@ -82,11 +123,15 @@ async def get_chat_response(message: str, history: list) -> str:
                 if attempt == 1:
                     request_messages[-1]["content"] = (
                         message
-                        + "\n\nÖNEMLİ: Önceki yanıtta dil hatası oluştu. "
-                        "Soruyu yeniden yanıtla. "
+                        + (
+                            "\n\nÖNEMLİ: Önceki yanıt bilgi bankası dışına çıktı. "
+                            if unsupported
+                            else "\n\nÖNEMLİ: Önceki yanıtta dil hatası oluştu. "
+                        )
+                        + "Soruyu yeniden yanıtla. "
                         "Yalnızca doğal Türkçe kullan. "
                         "Yabancı dil karakterleri kullanma. "
-                        "Kısa, açık ve kaynaklarla uyumlu cevap ver."
+                        "Soruyla ilgili kaynak cümlelerini değiştirmeden seç."
                     )
 
                 response = await client.post(
@@ -108,12 +153,25 @@ async def get_chat_response(message: str, history: list) -> str:
                 data = response.json()
                 reply = data.get("message", {}).get("content", "")
 
-                if (
-                    isinstance(reply, str)
-                    and validate_chat_response(reply)
-                ):
-                    return reply.strip()
+                if isinstance(reply, str) and has_high_risk_advice(reply):
+                    return SAFE_BOUNDARY_REPLY
 
+                unsupported = False
+                if isinstance(reply, str) and validate_chat_response(reply):
+                    if not has_unsupported_details(reply):
+                        grounded = render_supported_statements(reply, knowledge)
+                        if grounded is not None:
+                            return grounded
+                    unsupported = saw_unsupported = True
+
+            if saw_unsupported:
+                summary = render_knowledge_fallback(message, knowledge)
+                if summary:
+                    return (
+                        "Sorunun ayrıntılarını doğrulamak için yeterli bilgi yok. "
+                        "Bilgi bankasındaki ilgili genel bilgi şöyle. " + summary
+                    )
+                return INSUFFICIENT_KNOWLEDGE_REPLY
             return (
                 "Şu anda düzgün bir Türkçe yanıt oluşturamadım. "
                 "Lütfen biraz sonra tekrar dene."

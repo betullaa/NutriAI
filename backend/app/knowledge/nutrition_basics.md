@@ -70,4 +70,4 @@ https://hsgm.saglik.gov.tr/depo/birimler/saglikli-beslenme-ve-hareketli-hayat-db
 
 ---
 
-**Not:** Bu dosya kaynaklardan özetlenmiş başlangıç bilgileridir. NutriAI henüz bu dosyayı otomatik okuyup kullanmamaktadır. İlerleyen aşamada kaynak getirme ve cevap doğrulama sistemiyle entegre edilecektir.
+**Not:** Bu dosya kaynaklardan özetlenmiş genel bilgilerdir. NutriAI Asistan, soruyla ilgili bölümleri seçerek yerel modele bağlam sağlar.

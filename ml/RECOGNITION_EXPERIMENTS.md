@@ -1,4 +1,4 @@
-# NutriAI yemek tanıma deneyleri · 20.11–20.20
+# NutriAI yemek tanıma deneyleri · 20.11–20.23
 
 ## Sonuç
 
@@ -146,6 +146,32 @@ Gerçek içeceklerde biçimin doğru sınıflandırılması ad doğruluğunu art
 | Koşullu doğrulama | 2,336 sn | 2,849 sn |
 
 Koşullu çağrı bu sette aynı nihai kararlarla **9/22 çağrıyı** atladı. Ölçülen çağrı sürelerinin toplamı üzerinden **5,20 sn** tasarruf hesaplandı. Bu sonuç, uçtan uca Chrome süresini ölçmez.
+
+## 20.22–20.23 · Model anlaşmazlığı ve katalog destekli karar
+
+İki alternatif, 20.17 ve 20.20'nin kayıtlı geliştirme çıktıları üzerinde çevrimdışı karşılaştırıldı. Yeni çıkarım yapılmadı. Bağımsız test sonuçları karşılaştırmaya katılmadı.
+
+- **20.22 · Dar kural.** Yalnızca `mobile_supported_by_scores` dalı adsız `uncertain` karara çevrildi. Bu dalda Qwen adı doğrulanamıyor ve nihai ad MobileNet'in ham MSP ve enerji skorlarıyla seçiliyor.
+- **20.23 · Katalog kuralı.** Aynı puana dayalı geri dönüş ancak Qwen adı, Türkçe veya İngilizce katalog adı ya da kayıtlı alternatif adla tam ve benzersiz eşleştiğinde ve ilgili kayıt model sınıfına bağlı olmayıp doğrulanmış profil içerdiğinde durdurulur. Qwen adı bu durumda doğrulanmamış aday olarak kalır. Ad karşılaştırması harf, Türkçe karakter ve noktalama farklarını normalleştirir. Tahminin kesinliğini yükseltmez ve profil seçmez.
+
+| Geliştirme seti ve ölçüt | raw_90 | 20.22 · Dar kural | 20.23 · Katalog kuralı |
+|---|---:|---:|---:|
+| 36 görsel · Doğru nihai ad | 8/24 | 6/24 | 8/24 |
+| Gerçek yiyecek veya içecekte yanlış nihai ad | 0/24 | 0/24 | 0/24 |
+| Yemek dışı görselde yanlış nihai kabul | 4/12 | 2/12 | 4/12 |
+| Gerçek yiyecek veya içecekte yanlış `not_food` | 2/24 | 2/24 | 2/24 |
+| Belirsiz sonuç | 16/36 | 20/36 | 16/36 |
+| Gösterilen adayların doğruluğu | 9/14 | 9/14 | 9/14 |
+| 22 görsel · Doğru nihai ad | 3/9 | 3/9 | 3/9 |
+| Gerçek yiyecek veya içecekte yanlış nihai ad | 1/9 | 0/9 | 1/9 |
+| Yemek dışı görselde yanlış nihai kabul | 1/13 | 0/13 | 1/13 |
+| Gerçek yiyecek veya içecekte yanlış `not_food` | 0/9 | 0/9 | 0/9 |
+| Belirsiz sonuç | 10/22 | 12/22 | 10/22 |
+| Gösterilen adayların doğruluğu | 3/8 | 3/8 | 3/8 |
+
+20.22 ayrana verilen `lokum` kararını ve üç çizim yanlış kabulünü engelledi. 36 görsellik sette iki doğru tahmini de gizledi: pirinç pilavı ve enginar. Gizlenen sonuç yerine Qwen adını göstermek doğru aday sayısını artırmadı ve yemek dışı görsellerde daha fazla yanıltıcı aday üretti. Sınıf dışı kabul edilen tahminlerin de belirsize çevrildiği daha geniş varyant, 36 görsellik sette yanlış kabulleri sıfırlarken doğru nihai adları 3/24'e düşürdü.
+
+20.23'te modelden bağımsız katalog kayıtlarına 11 tam ve benzersiz ad eşleşmesi bulundu. Hiçbiri puana dayalı MobileNet geri dönüşüyle kesişmedi. Bu yüzden kararlar değişmedi. Ayran örneğinde Qwen'in `Süt` adı tam eşleşmedi. Buna karşılık çilek illüstrasyonuna verilen `Çilek` ve sentetik pizza görseline verilen `Pepperoni Pizza` adları katalogda tekil sonuç buldu. Kuralın etkisini ölçmek için hedef dalı gerçekten tetikleyen ve gerçek ürün ile temsili ayıran yeni örnekler gerekiyor. İki deneysel kural da üretime alınmadı.
 
 ## Sınırlamalar ve üretim kararı
 

@@ -2,6 +2,7 @@
 import re
 
 from app.services.knowledge_service import load_nutrition_knowledge
+from app.services.chat_safety import normalize_chat_text
 
 
 def get_verified_answer(question: str) -> str | None:
@@ -12,10 +13,15 @@ def get_verified_answer(question: str) -> str | None:
     Desteklenmeyen sorularda None döndürür.
     """
 
-    question_lower = question.casefold()
+    question_lower = normalize_chat_text(question).rstrip("? .")
 
     # Şimdilik yalnızca protein sorularını ele al.
-    if "protein" not in question_lower:
+    if not re.fullmatch(
+        r"(?:mercimekte|yumurtada) protein (?:var mi|bulunur mu)|"
+        r"(?:mercimek|yumurta|mercimek ve yumurta|yumurta ve mercimek)"
+        r" protein kaynagi (?:mi|midir)",
+        question_lower,
+    ):
         return None
 
     # Hangi besinlerin sorulduğunu belirle.
