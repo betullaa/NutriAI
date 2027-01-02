@@ -81,6 +81,72 @@ def select_nutrition_knowledge(message: str, history: list, knowledge: str) -> s
 
 _NUTRIENTS = ("protein", "karbonhidrat", "lif", "vitamin", "mineral", "yag")
 
+_INTENT_PATTERNS = {
+    "definition": r"\b(?:nedir|ne demek|ne anlama|tanim\w*)\b",
+    "function": r"\b(?:gorev\w*|islev\w*|fonksiyon\w*|ne ise yarar|ne yapar|neden onemli|rol\w*)",
+    "sources": r"\b(?:hangi besin\w*|hangi yiyecek\w*|hangi gida\w*|nerede bulun\w*|nelerde bulun\w*|kaynak\w*|ornek\w*|besinlerde bulun\w*)",
+    "comparison": r"\b(?:fark\w*|karsilastir\w*|arasindaki fark\w*)",
+}
+
+# Patterns identify relevant statements in the knowledge bank, not generated facts.
+_EVIDENCE = {
+    "protein": {
+        "definition": [r"^protein, vucudun buyumesi"],
+        "function": [r"^protein, vucudun buyumesi"],
+        "sources": [r"^yumurta, et, balik", r"^mercimek, nohut"],
+    },
+    "karbonhidrat": {
+        "definition": [r"^karbonhidratlar vucudun temel enerji"],
+        "function": [r"^karbonhidratlar vucudun temel enerji"],
+        "sources": [r"^tam tahillar, sebzeler, meyveler ve baklagiller karbonhidrat"],
+    },
+    "lif": {
+        "definition": [r"^diyet lifi, vucudun"],
+        "function": [r"^lif, normal sindirim"],
+        "sources": [r"^tam tahillar, meyveler, sebzeler ve kuru baklagiller lif"],
+    },
+    "yag": {
+        "definition": [r"^yaglar, vucudun ihtiyac"],
+        "function": [r"^yag, hucrelerin normal"],
+        "sources": [r"^zeytinyagi, bazi kuruyemisler"],
+    },
+    "vitamin": {
+        "sources": [r"^cesitli meyve, sebze, tam tahil"],
+    },
+    "mineral": {
+        "sources": [r"^cesitli meyve, sebze, tam tahil"],
+    },
+}
+
+
+def render_intent_answer(message: str, knowledge: str, history: list) -> str | None:
+    question = _question_text(message)
+    intents = [intent for intent, pattern in _INTENT_PATTERNS.items() if re.search(pattern, question)]
+    if "comparison" in intents:
+        intents.remove("comparison")
+        if not intents:
+            intents.append("function")
+    nutrients = _requested_nutrients(message, history)
+    if not intents or not nutrients:
+        return None
+    statements = [line[2:] for line in knowledge.splitlines() if line.startswith("- ")]
+    chosen = []
+    for nutrient in nutrients:
+        for intent in intents:
+            patterns = _EVIDENCE.get(nutrient, {}).get(intent)
+            if not patterns:
+                return None
+            for pattern in patterns:
+                match = next(
+                    (line for line in statements if re.search(pattern, normalize_chat_text(line))),
+                    None,
+                )
+                if match is None:
+                    return None
+                if match not in chosen:
+                    chosen.append(match)
+    return " ".join(chosen)
+
 
 def _requested_nutrients(message: str, history: list) -> list[str]:
     question = _question_text(message)

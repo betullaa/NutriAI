@@ -1,9 +1,11 @@
 from app.services.knowledge_service import (
     load_nutrition_knowledge,
     render_knowledge_fallback,
+    render_intent_answer,
     render_supported_statements,
     select_nutrition_knowledge,
 )
+import pytest
 
 
 def test_typo_and_multiple_topics_select_relevant_sections():
@@ -69,3 +71,31 @@ def test_supported_answer_requires_every_topic_and_excludes_unrelated_sentence()
     assert render_supported_statements(protein, knowledge, message) is None
     assert render_supported_statements(f"{protein} {carbs} {fiber}", knowledge, message) is None
     assert render_supported_statements(f"{protein} {carbs} {protein}", knowledge, message) == f"{protein} {carbs}"
+
+
+@pytest.mark.parametrize("question, expected, excluded", [
+    ("Lif nedir?", ["karbonhidrat türüdür"], ["lif içeren besinlerdir"]),
+    ("Protein ve karbonhidratın görevleri nelerdir?", ["onarımı", "enerji"], ["kaynakları arasındadır"]),
+    ("Yağ ne işe yarar?", ["hücrelerin"], ["kuruyemişler"]),
+    ("Protein hangi yiyeceklerde bulunur?", ["Yumurta", "Mercimek"], ["onarımı"]),
+    ("Lifin görevi nedir ve hangi gıdalarda bulunur?", ["sindirim", "baklagiller"], []),
+    ("Protein ile karbonhidrat arasındaki fark nedir?", ["onarımı", "enerji"], []),
+])
+def test_question_intent_uses_matching_source_statements(question, expected, excluded):
+    knowledge = select_nutrition_knowledge(question, [], load_nutrition_knowledge())
+    answer = render_intent_answer(question, knowledge, [])
+    assert answer is not None
+    for text in expected:
+        assert text in answer
+    for text in excluded:
+        assert text not in answer
+
+
+def test_followup_keeps_all_nutrients_with_new_sources_intent():
+    history = [{"role": "user", "content": "Protein ve karbonhidratın görevleri nelerdir?"}]
+    question = "Peki bunlar hangi besinlerde bulunur?"
+    knowledge = select_nutrition_knowledge(question, history, load_nutrition_knowledge())
+    answer = render_intent_answer(question, knowledge, history)
+    assert answer is not None
+    assert "protein" in answer.lower() and "karbonhidrat" in answer.lower()
+    assert "Yumurta" in answer and "baklagiller" in answer

@@ -57,7 +57,7 @@ def test_high_risk_requests_short_circuit(message, history):
 ])
 def test_general_questions_still_reach_model_without_inappropriate_shortcut(monkeypatch, message, history):
     expected = {
-        "Lif nedir?": "Lif, normal sindirim fonksiyonlarının desteklenmesine yardımcı olur.",
+        "Lif nedir?": "Diyet lifi, vücudun büyük bölümünü parçalayamadığı bir karbonhidrat türüdür.",
         "Hızlı kilo vermek neden riskli?": "Bu bilgiler genel eğitim amaçlıdır; kişiye özel beslenme planı değildir.",
         "Yumurtada protein bulunmaz, doğru mu?": "Yumurta, et, balık ve süt ürünleri hayvansal protein kaynakları arasındadır.",
         "Mercimekte protein var mı?": "Mercimek, nohut, kuru fasulye ve soya ürünleri bitkisel protein kaynakları arasındadır.",
@@ -96,7 +96,7 @@ def test_question_outside_local_bank_has_explicit_fallback():
 ])
 def test_unsupported_or_mixed_response_retries_with_selected_sections(monkeypatch, invalid):
     calls = []
-    supported = "Lif, normal sindirim fonksiyonlarının desteklenmesine yardımcı olur."
+    supported = "Diyet lifi, vücudun büyük bölümünü parçalayamadığı bir karbonhidrat türüdür."
 
     def handler(request):
         payload = json.loads(request.content)
@@ -117,7 +117,9 @@ def test_repeated_unsupported_claim_returns_explicit_fallback(monkeypatch):
     _install_mock_ollama_chat(monkeypatch, lambda _: httpx.Response(
         200, json={"message": {"content": "Günde 20 gram lif önerilir."}},
     ))
-    assert "yeterli bilgi yok" in asyncio.run(get_chat_response("Lif nedir?", []))
+    reply = asyncio.run(get_chat_response("Lif nedir?", []))
+    assert "karbonhidrat türüdür" in reply
+    assert "20 gram" not in reply
 
 
 def test_compound_question_fallback_keeps_role_and_examples(monkeypatch):
@@ -128,6 +130,35 @@ def test_compound_question_fallback_keeps_role_and_examples(monkeypatch):
     assert "normal sindirim fonksiyonlarının desteklenmesine" in reply
     assert "kuru baklagiller lif içeren besinlerdir" in reply
     assert "kolay sindirilen" not in reply
+
+
+@pytest.mark.parametrize(("message", "history", "expected"), [
+    ("Protein ve karbonhidratın görevleri nelerdir?", [], ["onarımı", "enerji"]),
+    ("Lif nedir?", [], ["karbonhidrat türüdür"]),
+    ("Peki bunlar hangi besinlerde bulunur?", [
+        {"role": "user", "content": "Protein ve karbonhidrat ne işe yarar?"},
+    ], ["Yumurta", "Mercimek", "karbonhidrat kaynaklarıdır"]),
+])
+def test_unsuitable_model_answer_uses_complete_intent_evidence(monkeypatch, message, history, expected):
+    _install_mock_ollama_chat(monkeypatch, lambda _: httpx.Response(
+        200, json={"message": {"content": "Kaynak dışı bir iddia."}},
+    ))
+    reply = asyncio.run(get_chat_response(message, history))
+    for item in expected:
+        assert item in reply
+    assert "bilgi yok" not in reply
+    assert "Kaynak dışı" not in reply
+
+
+def test_invalid_language_followup_uses_complete_retrieved_evidence(monkeypatch):
+    _install_mock_ollama_chat(monkeypatch, lambda _: httpx.Response(
+        200, json={"message": {"content": "不可解"}},
+    ))
+    history = [{"role": "user", "content": "Protein ve karbonhidratın görevleri nelerdir?"}]
+    reply = asyncio.run(get_chat_response("Peki bunlar hangi besinlerde bulunur?", history))
+    assert "Yumurta" in reply and "Mercimek" in reply
+    assert "karbonhidrat kaynaklarıdır" in reply
+    assert "yanıt oluşturamadım" not in reply
 
 
 def test_catalog_follow_up_selects_variant_then_uses_gram_amount():

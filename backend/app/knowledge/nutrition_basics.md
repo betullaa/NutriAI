@@ -1,6 +1,6 @@
 # NutriAI — Temel Beslenme Bilgi Bankası
 
-**Sürüm:** 0.2
+**Sürüm:** 0.3
 **Son kaynak kontrolü:** 24 Ekim 2026  
 **Kapsam:** Genel beslenme bilgileri
 
@@ -25,6 +25,7 @@
 
 - Karbonhidratlar vücudun temel enerji kaynaklarındandır.
 - Tam tahıllar, sebzeler, meyveler ve baklagiller karbonhidrat kaynaklarıdır.
+- Diyet lifi, vücudun büyük bölümünü parçalayamadığı bir karbonhidrat türüdür.
 - Tam tahıllar, meyveler, sebzeler ve kuru baklagiller lif içeren besinlerdir.
 - Lif, normal sindirim fonksiyonlarının desteklenmesine yardımcı olur.
 
@@ -70,6 +71,9 @@ https://www.saglik.gov.tr/TR,22550/saglikli-yemek-tabagim.html
 **Kaynak 3 — T.C. Sağlık Bakanlığı**  
 Türkiye Beslenme Rehberi (TÜBER) 2022  
 https://hsgm.saglik.gov.tr/depo/birimler/saglikli-beslenme-ve-hareketli-hayat-db/Dokumanlar/Rehberler/Turkiye_Beslenme_Rehber_TUBER_2022_min.pdf
+
+**Kaynak 4 — ABD Ulusal Tıp Kütüphanesi, MedlinePlus**
+https://medlineplus.gov/dietaryfiber.html
 
 ---
 

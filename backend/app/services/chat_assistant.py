@@ -17,6 +17,7 @@ from app.services.chat_safety import (
 from app.services.knowledge_service import (
     load_nutrition_knowledge,
     render_knowledge_fallback,
+    render_intent_answer,
     render_supported_statements,
     select_nutrition_knowledge,
 )
@@ -78,6 +79,7 @@ async def get_chat_response(message: str, history: list) -> str:
         return verified_answer
     if not knowledge:
         return INSUFFICIENT_KNOWLEDGE_REPLY
+    intent_answer = render_intent_answer(message, knowledge, history)
 
     messages = [
         {
@@ -177,10 +179,14 @@ async def get_chat_response(message: str, history: list) -> str:
                 if isinstance(reply, str) and validate_chat_response(reply):
                     if not has_unsupported_details(reply):
                         grounded = render_supported_statements(reply, knowledge, message, history)
-                        if grounded is not None:
+                        if grounded is not None and (
+                            intent_answer is None or grounded == intent_answer
+                        ):
                             return grounded
                     unsupported = saw_unsupported = True
 
+            if intent_answer is not None and not malformed:
+                return intent_answer
             if saw_unsupported:
                 summary = render_knowledge_fallback(message, knowledge, history)
                 if summary:
