@@ -56,7 +56,8 @@ def get_verified_answer(question: str) -> str | None:
 
     answers.append(
         "Kaynak: NutriAI Temel Beslenme Bilgi Bankası, "
-        "Bölüm 2 - Protein kaynakları."
+        "Bölüm 2 - Protein kaynakları; MedlinePlus — Protein in diet "
+        "(https://medlineplus.gov/ency/article/002467.htm)."
     )
 
     return "\n\n".join(answers)

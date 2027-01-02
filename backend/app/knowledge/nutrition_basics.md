@@ -1,6 +1,6 @@
 # NutriAI — Temel Beslenme Bilgi Bankası
 
-**Sürüm:** 0.4
+**Sürüm:** 0.5
 **Son kaynak kontrolü:** 24 Ekim 2026  
 **Kapsam:** Genel beslenme bilgileri
 
@@ -19,8 +19,9 @@
 - Yumurta, et, balık ve süt ürünleri hayvansal protein kaynakları arasındadır.
 - Mercimek, nohut, kuru fasulye ve soya ürünleri bitkisel protein kaynakları arasındadır.
 - Farklı protein kaynaklarını beslenmede değerlendirmek çeşitliliğe katkıda bulunur.
+- Proteinler amino asitlerden oluşur; besinlerdeki protein sindirim sırasında amino asitlerine ayrılır.
 
-**Kaynak:** DSÖ — Healthy Diet.
+**Kaynaklar:** DSÖ — Healthy Diet; MedlinePlus — Protein in diet (https://medlineplus.gov/ency/article/002467.htm).
 
 ## 3. Karbonhidrat ve lif
 
@@ -29,8 +30,9 @@
 - Diyet lifi, vücudun büyük bölümünü parçalayamadığı bir karbonhidrat türüdür.
 - Tam tahıllar, meyveler, sebzeler ve kuru baklagiller lif içeren besinlerdir.
 - Lif, normal sindirim fonksiyonlarının desteklenmesine yardımcı olur.
+- Diyet lifinin çözünür ve çözünmez türleri vardır; lif içeren besinler her iki türü farklı oranlarda içerebilir.
 
-**Kaynak:** DSÖ — Healthy Diet.
+**Kaynaklar:** DSÖ — Healthy Diet; MedlinePlus — Fiber (https://medlineplus.gov/ency/article/002470.htm).
 
 ## 4. Meyve ve sebzeler
 
@@ -42,7 +44,7 @@
 - Çeşitli meyve ve sebzeleri beslenmeye dahil etmek sağlıklı beslenmenin önemli bir parçasıdır.
 - Taze ürünlerin yanında uygun şekilde hazırlanmış dondurulmuş veya konserve ürünler de seçenek olabilir.
 
-**Kaynak:** DSÖ — Healthy Diet.
+**Kaynaklar:** DSÖ — Healthy Diet; MedlinePlus — Vitamins ve Minerals definitions (https://medlineplus.gov/ency/article/002399.htm ve https://medlineplus.gov/healthdefinitions/mineralsdefinitions.html).
 
 ## 5. Yağlar
 

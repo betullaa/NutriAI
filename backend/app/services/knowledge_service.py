@@ -27,18 +27,18 @@ def load_nutrition_knowledge() -> str:
 _TOPICS = {
     1: r"\b(?:dengeli|cesitlilik|olcululuk|yeterlilik|ogun|kahvalti|besin grup|"
        r"genel bilgi|saglikli beslen)\w*",
-    2: r"\b(?:protein|yumurta|mercimek|nohut|baklagil|soya|balik|sut urun)\w*",
-    3: r"\b(?:lif|karbonhidrat|tam tahil|sindirim)\w*",
+    2: r"\b(?:protein|yumurta|mercimek|nohut|baklagil|soya|balik|sut urun)\w*|\b(?:kas|doku)\w*.{0,30}\b(?:onar\w*|yenilen\w*)",
+    3: r"\b(?:lif|karbonhidrat|tam tahil|sindirim|bagirsak)\w*",
     4: r"\b(?:meyve|sebze|vitamin|mineral|dondurulmus|konserve)\w*",
     5: r"\b(?:yag|zeytinyag|kuruyemis|doymamis)\w*",
     6: r"\b(?:hizli kilo|kati diyet|kesin gramaj|fotograf)\w*",
     8: r"\bsu(?:yun|yu|ya|dan|da|yla|lar)?\b",
-    9: r"\b(?:besin|beslenme|gida) etiket\w*|\b(?:ambalaj|paket) etiket\w*",
+    9: r"\b(?:besin|beslenme|gida) etiket\w*|\b(?:ambalaj|paket) etiket\w*|\b(?:gida |besin )?(?:ambalaj|paket)\w*.{0,40}\b(?:besin|deger|bilgi)\w*",
     10: r"\bporsiyon\w*",
 }
 _FOLLOW_UP = re.compile(
     r"^\s*(?:(?:peki|o halde)\s+)?"
-    r"(?:bunlar\w*|bunu|bu konuda|biraz ac|ornek\w*|"
+    r"(?:bunlar\w*|bunu|bu miktar\w*|bu konuda|biraz ac|ornek\w*|"
     r"daha fazla|daha kisa|neden|nasil|hangi|hangileri|baska ornek)\b"
 )
 
@@ -85,22 +85,22 @@ def select_nutrition_knowledge(message: str, history: list, knowledge: str) -> s
 
 
 _TERM_PATTERNS = {
-    "protein": r"\bprotein\w*",
+    "protein": r"\bprotein\w*|\b(?:kas|doku)\w*.{0,30}\b(?:onar\w*|yenilen\w*)",
     "karbonhidrat": r"\bkarbonhidrat\w*",
-    "lif": r"\blif\w*",
+    "lif": r"\blif\w*|\b(?:bagirsak|sindirim)\w*.{0,55}\b(?:besin|bilesen|karbonhidrat)\w*",
     "vitamin": r"\bvitamin\w*",
     "mineral": r"\bmineral\w*",
     "yag": r"\byag\w*",
     "su": r"\bsu(?:yun|yu|ya|dan|da|yla|lar)?\b",
-    "dengeli": r"\b(?:dengeli|saglikli) beslen\w*",
-    "etiket": r"\b(?:besin|beslenme|gida|ambalaj|paket) etiket\w*",
+    "dengeli": r"\b(?:dengeli|saglikli) beslen\w*|\bbesin grup\w*.{0,30}\bcesitl\w*|\b(?:farkli|cesitli) besin grup\w*",
+    "etiket": r"\b(?:besin|beslenme|gida|ambalaj|paket) etiket\w*|\b(?:gida |besin )?(?:ambalaj|paket)\w*.{0,40}\b(?:besin|deger|bilgi)\w*",
     "porsiyon": r"\bporsiyon\w*",
 }
 
 _INTENT_PATTERNS = {
     "definition": r"\b(?:nedir|ne demek|ne anlama|tanim\w*)\b",
-    "function": r"\b(?:gorev\w*|islev\w*|fonksiyon\w*|ne ise yarar|ne yapar|neden onemli|rol\w*|nasil okun\w*|nasil yorumlan\w*)",
-    "sources": r"\b(?:hangi besin\w*|hangi yiyecek\w*|hangi gida\w*|nerede bulun\w*|nelerde bulun\w*|kaynak\w*|ornek\w*|besinlerde bulun\w*)",
+    "function": r"\b(?:gorev\w*|islev\w*|fonksiyon\w*|ne ise yarar|ne yapar|ne saglar|yardimci olur|neden onemli|rol\w*|nasil okun\w*|okumali\w*|nasil yorumlan\w*)",
+    "sources": r"\b(?:hangi besin\w*\b(?!\s+(?:oge|bilesen))|hangi yiyecek\w*|hangi gida\w*|nerede bulun\w*|nelerde bulun\w*|nereden saglan\w*|kaynak\w*|ornek\w*|besinlerde bulun\w*)",
     "comparison": r"\b(?:fark\w*|karsilastir\w*|arasindaki fark\w*)",
 }
 
@@ -169,6 +169,8 @@ def render_intent_answer(message: str, knowledge: str, history: list) -> str | N
     question = _question_text(message)
     intents = [intent for intent, pattern in _INTENT_PATTERNS.items() if re.search(pattern, question)]
     nutrients = _requested_nutrients(message, history)
+    if not intents and _FOLLOW_UP.search(question) and re.search(r"\boneril\w*", question):
+        intents = ["definition"]
     if "comparison" in intents:
         intents.remove("comparison")
         if "vitamin" in nutrients and "mineral" in nutrients:
@@ -198,6 +200,22 @@ def render_intent_answer(message: str, knowledge: str, history: list) -> str | N
                 if match not in chosen:
                     chosen.append(match)
     return " ".join(chosen)
+
+
+def add_knowledge_sources(answer: str, knowledge: str) -> str:
+    """Attribute only source sections containing exact returned statements."""
+    parts = re.split(r"(?m)^## (\d+)\.\s*", knowledge)
+    sources = []
+    for number, section in zip(parts[1::2], parts[2::2]):
+        if int(number) in (6, 7):
+            continue
+        statements = [line[2:] for line in section.splitlines() if line.startswith("- ")]
+        if not any(statement in answer for statement in statements):
+            continue
+        citation = re.search(r"\*\*Kaynak(?:lar)?:\*\*\s*([^\n]+)", section)
+        if citation:
+            sources.append(f"Bölüm {number}: {citation.group(1).strip().rstrip('.')}")
+    return f"{answer}\n\nKaynak: NutriAI bilgi bankası — {'; '.join(sources)}." if sources else answer
 
 
 def _requested_nutrients(message: str, history: list) -> list[str]:

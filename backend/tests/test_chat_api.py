@@ -71,7 +71,10 @@ def test_general_questions_still_reach_model_without_inappropriate_shortcut(monk
         return httpx.Response(200, json={"message": {"content": expected}})
 
     _install_mock_ollama_chat(monkeypatch, handler)
-    assert asyncio.run(get_chat_response(message, history)) == expected
+    reply = asyncio.run(get_chat_response(message, history))
+    assert reply.split("\n\nKaynak:")[0] == expected
+    if message != "Hızlı kilo vermek neden riskli?":
+        assert "\n\nKaynak: NutriAI bilgi bankası" in reply
 
 
 def test_specific_unsafe_advice_generated_by_model_is_replaced(monkeypatch):
@@ -109,7 +112,9 @@ def test_unsupported_or_mixed_response_retries_with_selected_sections(monkeypatc
         return httpx.Response(200, json={"message": {"content": reply}})
 
     _install_mock_ollama_chat(monkeypatch, handler)
-    assert asyncio.run(get_chat_response("Lif nedir?", [])) == supported
+    reply = asyncio.run(get_chat_response("Lif nedir?", []))
+    assert reply.split("\n\nKaynak:")[0] == supported
+    assert "\n\nKaynak: NutriAI bilgi bankası" in reply
     assert len(calls) == 2
 
 
@@ -305,7 +310,9 @@ def test_chat_send_success_minimal(monkeypatch):
     assert response.status_code == 200
     data = response.json()
     assert ollama_calls == 1
-    assert data == {"reply": "Dengeli beslenme, vücudun ihtiyaç duyduğu enerji ve besin öğelerini çeşitli besinlerden uygun miktarlarda almayı amaçlar."}
+    assert set(data) == {"reply"}
+    assert data["reply"].split("\n\nKaynak:")[0] == "Dengeli beslenme, vücudun ihtiyaç duyduğu enerji ve besin öğelerini çeşitli besinlerden uygun miktarlarda almayı amaçlar."
+    assert "\n\nKaynak: NutriAI bilgi bankası" in data["reply"]
 
 
 def test_chat_send_success_with_history(monkeypatch):
@@ -484,7 +491,8 @@ def test_chat_assistant_retries_on_unexpected_characters_and_succeeds(monkeypatc
 
     assert len(attempts) == 2
     assert "ÖNEMLİ: Önceki yanıtta dil hatası oluştu." in attempts[1]
-    assert reply == "Çeşitli meyve ve sebzeleri beslenmeye dahil etmek sağlıklı beslenmenin önemli bir parçasıdır."
+    assert reply.split("\n\nKaynak:")[0] == "Çeşitli meyve ve sebzeleri beslenmeye dahil etmek sağlıklı beslenmenin önemli bir parçasıdır."
+    assert "\n\nKaynak: NutriAI bilgi bankası" in reply
 
 
 def test_chat_assistant_returns_fallback_after_two_invalid_attempts(monkeypatch):
