@@ -1648,11 +1648,20 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
         );
       }
 
+      final reply = (decoded['reply'] as String).trim();
+      if (const {
+        "Yapay zekâ servisine bağlanılamadı. Lütfen Ollama'nın çalıştığını kontrol et.",
+        'Yapay zekâ servisi zamanında yanıt vermedi. Lütfen tekrar dene.',
+        'Yapay zekâ servisinden geçerli yanıt alınamadı. Lütfen tekrar dene.',
+      }.contains(reply)) {
+        throw _ChatServiceException(reply);
+      }
+
       if (!mounted || generation != _chatGeneration) return;
       setState(() {
         _chatMessages.add({
           'role': 'assistant',
-          'content': (decoded['reply'] as String).trim(),
+          'content': reply,
         });
       });
       _scrollChatToBottom();
@@ -1667,6 +1676,7 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
         }
         if (_chatController.text.isEmpty) _chatController.text = message;
         _chatError = switch (error) {
+          _ChatServiceException() => 'Mesaj gönderilemedi. ${error.message}',
           TimeoutException() =>
             'Mesaj gönderilemedi. Yanıt süresi doldu. '
                 'Lütfen yeniden dene.',
@@ -2011,6 +2021,12 @@ enum _MealWriteState { writing, saved, failed }
 /// Kullanıcıya gösterilebilecek güvenli analiz hatası.
 class _AnalysisRequestException implements Exception {
   const _AnalysisRequestException(this.message);
+
+  final String message;
+}
+
+class _ChatServiceException implements Exception {
+  const _ChatServiceException(this.message);
 
   final String message;
 }

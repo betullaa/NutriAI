@@ -104,7 +104,7 @@ Future<void> _openDeleteDialog(WidgetTester tester) async {
 }
 
 void main() {
-  for (final (width, scale) in [(320.0, 2.0), (1120.0, 1.0)]) {
+  for (final (width, scale) in [(320.0, 2.0), (390.0, 2.0), (430.0, 2.0), (1120.0, 1.0)]) {
     testWidgets('profil yerleşimi $width piksel ve $scale metin ölçeği', (
       tester,
     ) async {

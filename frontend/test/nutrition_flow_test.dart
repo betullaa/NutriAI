@@ -1001,7 +1001,7 @@ void main() {
 
 void _analysisPresentationTests() {
   for (final (width, scale) in [
-    for (final width in [320.0, 360.0, 390.0, 768.0, 1120.0, 1920.0])
+    for (final width in [320.0, 360.0, 390.0, 430.0, 768.0, 1120.0, 1920.0])
       for (final scale in [1.0, 2.0]) (width, scale),
   ]) {
     testWidgets('analiz yerleşimi: genişlik $width / metin ölçeği $scale', (

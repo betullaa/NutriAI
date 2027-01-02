@@ -175,6 +175,31 @@ void _expectAnalyzeButtonReEnabled(WidgetTester tester) {
 }
 
 void main() {
+  testWidgets('Analiz bağlantı hatasından sonra aynı fotoğrafla tekrar denenir', (tester) async {
+    var calls = 0;
+    final client = MockClient((http.Request request) async {
+      _verifyAnalyzeMultipartRequest(request, request.bodyBytes);
+      calls++;
+      if (calls == 1) throw http.ClientException('Connection refused', request.url);
+      return http.Response.bytes(utf8.encode(jsonEncode({
+        'status': 'not_food', 'source': 'ollama', 'message': 'Yemek değil',
+      })), 200, headers: {'content-type': 'application/json; charset=utf-8'});
+    });
+    addTearDown(client.close);
+    await _selectImageAndStartAnalysis(tester, httpClient: client);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Sunucuya bağlanılamadı.'), findsOneWidget);
+    _expectAnalyzeButtonReEnabled(tester);
+    final button = find.widgetWithText(FilledButton, 'Yemeği Analiz Et');
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(calls, 2);
+    expect(find.textContaining('Sunucuya bağlanılamadı.'), findsNothing);
+    expect(find.text('Yemek değil'), findsOneWidget);
+  });
+
   group('Test altyapısı ve bağımlılık enjeksiyonu', () {
     testWidgets(
       'Test PNG verisi geçerli ve dart:ui codec ile çözümlenebilir olmalıdır',

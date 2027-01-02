@@ -270,7 +270,7 @@ void main() {
     expect(find.text('Tüketilen miktar (g)'), findsNothing);
   });
 
-  for (final width in [320.0, 1120.0]) {
+  for (final width in [320.0, 390.0, 430.0, 1120.0]) {
     testWidgets('manuel form dar ve geniş ekranda erişilebilir $width', (
       tester,
     ) async {

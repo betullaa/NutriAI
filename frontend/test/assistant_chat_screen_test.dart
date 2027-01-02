@@ -337,7 +337,33 @@ void main() {
     },
   );
 
-  for (final (width, scale) in [(320.0, 2.0), (1120.0, 1.0)]) {
+  testWidgets('Ollama bağlantı hatası taslağı korur ve geçmişe eklenmeden yeniden denenir', (tester) async {
+    final requests = <Object>[];
+    await http.runWithClient(() async {
+      await _open(tester);
+      final field = find.byType(TextField);
+      await tester.enterText(field, 'Protein nedir?');
+      await tester.pump();
+      await tester.tap(_send);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Mesaj gönderilemedi.'), findsOneWidget);
+      expect(tester.widget<TextField>(field).controller!.text, 'Protein nedir?');
+      await tester.tap(_send);
+      await tester.pumpAndSettle();
+      expect(find.text('Protein bir besin öğesidir.'), findsOneWidget);
+      expect(requests, [
+        {'message': 'Protein nedir?', 'history': []},
+        {'message': 'Protein nedir?', 'history': []},
+      ]);
+    }, () => MockClient((request) async {
+      requests.add(jsonDecode(utf8.decode(request.bodyBytes)));
+      return requests.length == 1
+          ? _reply("Yapay zekâ servisine bağlanılamadı. Lütfen Ollama'nın çalıştığını kontrol et.")
+          : _reply('Protein bir besin öğesidir.');
+    }));
+  });
+
+  for (final (width, scale) in [(320.0, 2.0), (390.0, 2.0), (430.0, 2.0), (1120.0, 1.0)]) {
     testWidgets('sohbet yerleşimi $width piksel ve $scale metin ölçeği', (
       tester,
     ) async {

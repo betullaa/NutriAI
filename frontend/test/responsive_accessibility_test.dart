@@ -30,7 +30,7 @@ final class _Slot implements MealRecordStore, UserProfileRecordStore {
 }
 
 void main() {
-  for (final width in [320.0, 360.0, 390.0, 768.0, 1120.0, 1920.0]) {
+  for (final width in [320.0, 360.0, 390.0, 430.0, 768.0, 1120.0, 1920.0]) {
     for (final scale in [1.0, 2.0]) {
       testWidgets('beş ekran: $width piksel, metin ölçeği $scale', (
         tester,
