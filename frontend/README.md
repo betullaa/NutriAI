@@ -1,17 +1,14 @@
-# nutri_ai
+# NutriAI Flutter istemcisi
 
-A new Flutter project.
+Flutter istemcisi yemek analizi, besin profili ve porsiyon seçimi, manuel besin girişi, yerel öğün geçmişi, profil ve sohbet ekranlarını içerir. Kurulum ve çalıştırma için [Türkçe proje README'sine](../README.tr.md) veya [English README](../README.md) dosyasına bakın.
 
-## Getting Started
+Profil ve öğünler `shared_preferences` ile yerel olarak saklanır; şifreleme garantisi veya çoklu sekme arasında eşzamanlı yazma garantisi yoktur. Tarayıcı verilerini temizlemek yerel kayıtları silebilir. Kullanıcı onayı olmadan öğün kaydedilmez ve doğrulanmamış manuel besin değerleri katalog verisi olarak sunulmaz.
 
-This project is a starting point for a Flutter application.
+İstemci şu anda backend'e `127.0.0.1:8000` üzerinden bağlanır. Bu adres Android cihazda cihazın kendisini gösterir; farklı bir makinedeki sunucuya bağlantı ayrıca yapılandırılıp test edilmelidir.
 
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```powershell
+flutter pub get
+flutter run -d chrome --web-port 7358
+flutter test --no-pub
+dart analyze --fatal-infos
+```

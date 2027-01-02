@@ -1,242 +1,92 @@
-<div align="center">
-
 # NutriAI
 
-**Hybrid Turkish Food Recognition & AI Nutrition Assistant**
+**Local hybrid food recognition and Turkish nutrition assistant** · [Türkçe](README.tr.md)
 
-[![English](https://img.shields.io/badge/Language-English-1f6feb?style=for-the-badge)](README.md)
-[![Türkçe](https://img.shields.io/badge/Dil-T%C3%BCrk%C3%A7e-e11d48?style=for-the-badge)](README.tr.md)
+NutriAI is a student project combining photo analysis, a sourced nutrition catalogue, user-entered meal records and a Turkish-language assistant. Recognition and nutrition values are estimates, not medical diagnoses, treatment or personalized dietary advice.
 
-[![Status](https://img.shields.io/badge/Status-In%20Development%20(v0.1.0)-f59e0b?style=flat-square)]()
-[![Python](https://img.shields.io/badge/Python-3.13+-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![PyTorch](https://img.shields.io/badge/PyTorch-MobileNetV3--Small-EE4C2C?style=flat-square&logo=pytorch&logoColor=white)](https://pytorch.org/)
-[![Flutter](https://img.shields.io/badge/Flutter-Dart%203.12+-02569B?style=flat-square&logo=flutter&logoColor=white)](https://flutter.dev/)
-[![Ollama](https://img.shields.io/badge/Ollama-qwen2.5vl%3A7b-111827?style=flat-square)](https://ollama.com/)
+## Features and limitations
 
-</div>
+- **Recognition:** A local Ollama `qwen2.5vl:7b` vision-language model and a MobileNetV3-Small classifier trained on 25 Turkish food classes feed a deterministic hybrid decision. Results can be `predicted`, `uncertain`, `not_food`, or `error`. A valid unverified Ollama candidate can be shown separately from an uncertain final decision. Model scores are not guaranteed probabilities of correctness.
+- **Nutrition catalogue:** Version **1.3.0** has 91 foods and 89 verified reference profiles; 17 foods have no profile. Profiles describe particular preparation variants. The anchovy profile is specifically canned European anchovy in oil, drained, and must not be generalized to fried or fresh fish. See [sources and scope](backend/app/data/NUTRITION_SOURCES.md).
+- **Portions:** The user explicitly chooses a food, verified profile and weight in grams. The backend scales the 100 g ready-to-eat edible reference. A photograph does not measure portion weight, and missing catalogue values are not invented.
+- **Manual meals:** Users may enter packaging values with a gram, millilitre or explicitly sized portion reference. Units are not converted using an assumed density. Missing nutrients remain null and real zeros stay zero. Entries are marked as user-entered and saved only after confirmation.
+- **Local profile and history:** Flutter stores the optional profile, user-provided goals and confirmed meals locally using `shared_preferences`. Daily totals use saved meal snapshots; missing nutrients remain missing or produce a clearly marked partial total. Profile and history deletion are separate. Local storage does not guarantee encryption, browser data clearing can erase it, and cross-tab concurrent writes are not guaranteed.
+- **Assistant:** Safety routing and catalogue calculations run first. Answers supported by the local knowledge bank include source information. For some low-risk unmatched questions, the local model may provide a clearly labelled **unverified** general explanation; other questions are declined or require clarification. Neither model output nor filters guarantee correctness or safety. Chat is held in memory and can be cleared; profile goals and meal history are not automatically sent to chat.
 
----
+## Architecture
 
-## Overview
+Flutter/Dart with Material 3 and Turkish localization communicates with a Python/FastAPI backend. Pillow validates images, PyTorch/torchvision runs MobileNet, and local Ollama serves the vision-language and chat model. The backend also serves a versioned JSON nutrition catalogue and selects information from a local knowledge bank. Profile and meal storage stays on the client.
 
-**NutriAI** is an end-to-end computer vision and AI assistant application designed to recognize Turkish dishes from food photos and provide trustworthy, Turkish-language nutrition guidance.
+In hybrid mode Ollama runs first. Its `uncertain`, `not_food`, invalid or error outcome can return without MobileNet inference. A missing MobileNet checkpoint can lead to an Ollama-only fallback; a MobileNet runtime error is not silently reported as a successful hybrid decision.
 
-The project combines a **PyTorch MobileNetV3-Small** image classifier trained via transfer learning on 25 Turkish food classes with a local **Ollama (`qwen2.5vl:7b`)** vision-language model inside a deterministic **hybrid decision engine**, served through a **FastAPI** backend and consumed by a **Flutter** client.
+The default hybrid policy is **raw_90**, with raw MSP threshold `0.90`, raw LogSumExp energy threshold `4.639540178681511`, and frozen label rules `4C.2-v1`. Temperature scaling (`T=1.3337359826`) was evaluated but is not substituted for raw MSP in this production decision. `mobilenet_only`, `ollama_only` and the `legacy` policy are available for comparison. `HYBRID_OOD_ENERGY_THRESHOLD` is an optional legacy setting, not the raw_90 threshold.
 
-> **Development Status:** NutriAI is **actively under development (`v0.1.0`)**. The core FastAPI backend, hybrid food recognition engine, 25-class MobileNetV3-Small training/OOD evaluation pipeline, Ollama AI nutrition chat, and Flutter client integration are implemented with automated tests. Production OOD threshold calibration and full nutritional value lookup are still in progress.
+## Independent evaluation
 
----
+The pre-specified, overlap-filtered independent cohort contains 1,078 in-distribution (ID) food images and 493 non-food images. These are results of the recorded historical protocol, not an independent evaluation of subsequent catalogue or interface additions:
 
-## Purpose & Problem Solved
+| Metric | Result |
+|---|---:|
+| MobileNet ID Top-1 | 894/1,078 (82.93%) |
+| MobileNet ID Top-3 | 1,017/1,078 (94.34%) |
+| MobileNet ID macro F1 | 82.69% |
+| raw_90 correct ID food recognition | 479/1,078 (44.43%) |
+| raw_90 accepted food prediction accuracy | 479/513 (93.37%) |
+| raw_90 food prediction coverage | 513/1,571 (32.65%) |
+| raw_90 non-food false acceptance | 1/493 (0.20%) |
 
-General-purpose food classifiers often underperform on regional Turkish cuisine and suffer from **overconfident misclassifications** when presented with out-of-distribution (OOD) dishes or non-food images. Meanwhile, relying solely on cloud-hosted LLMs introduces latency, cost, and privacy concerns.
+Accuracy among accepted predictions is not accuracy across all ID images. Filtering conservatively excluded 76 images, and there is **no independent OOD food cohort**. Label matching, unverified names and class distribution limit interpretation. See the full [independent results and denominators](ml/INDEPENDENT_RESULTS.md).
 
-NutriAI addresses these challenges by:
-- Training a lightweight, locally runnable **MobileNetV3-Small** classifier specifically on curated, deduplicated Turkish food classes.
-- Evaluating **Out-of-Distribution (OOD)** scoring methods (MSP, Negative Entropy, and LogSumExp Free Energy) to distinguish known dishes from unseen foods.
-- Combining **Ollama (`qwen2.5vl:7b`)** and **MobileNetV3-Small** in a deterministic sequential reconciliation engine (`hybrid_food_analyzer.py`) with configurable fallback and comparison modes (`hybrid`, `mobilenet_only`, `ollama_only`).
-- Grounding the Turkish nutrition chatbot with a curated nutrition knowledge base, verified answers, and response validation rules.
+The drawing verifier and alternative decision rules remain experiments, not production behavior. Success on obvious drawings did not generalize to photorealistic synthetic images. See [recognition experiments](ml/RECOGNITION_EXPERIMENTS.md) and the [24.4](ml/CHAT_RAG_EXPERIMENT.md) and [24.5](ml/CHAT_HYBRID_EXPERIMENT.md) assistant experiment reports.
 
----
+## Installation and local use
 
-## Key Features
+These commands are for Windows PowerShell from the repository root. Requirements are Python 3.13+, Flutter SDK with Dart `^3.12.2`, and local Ollama. Installation may need internet access. For a GPU-specific PyTorch build, follow the [official PyTorch instructions](https://pytorch.org/get-started/locally/).
 
-- **Hybrid Food Recognition Engine:** Reconciles local Ollama VLM (`qwen2.5vl:7b`) outputs with the 25-class MobileNetV3-Small classifier using deterministic rules (`hybrid`, `mobilenet_only`, `ollama_only` modes).
-- **Image Integrity & Security Validation:** Strict MIME type allowlist (`JPEG`, `PNG`, `WebP`), 10 MB size cap, and Pillow-based real format verification before inference.
-- **25-Class Turkish Food Classifier:** Transfer-learned `MobileNetV3-Small` returning top-1 prediction, top-3 candidates, raw softmax confidence, and LogSumExp energy score.
-- **OOD Detection Research Pipeline:** Reproducible scripts comparing MSP, Negative Softmax Entropy, and LogSumExp Energy Score across 600 Far-OOD and Near-OOD samples, plus hybrid calibration dataset pipelines.
-- **AI Nutrition Assistant:** Local Ollama-powered Turkish nutrition chat backed by `nutrition_basics.md`, verified static answers, and output validation.
-- **Cross-Platform Flutter Client:** Image selection (`image_picker`), FastAPI integration, recognition status & confidence metadata display, and chat interface.
-- **Automated Test Suite:** Deterministic `pytest` tests for backend APIs/services/hybrid reconciliation and `flutter_test` suites for frontend logic.
-
----
-
-## Tech Stack
-
-| Layer | Technologies |
-|---|---|
-| **Frontend** | Flutter, Dart (`^3.12.2`), `http`, `http_parser`, `image_picker` |
-| **Backend** | Python `>=3.13`, FastAPI, Uvicorn, Pydantic / Pydantic Settings, Pillow, `httpx` |
-| **Machine Learning** | PyTorch, `torchvision` (`MobileNetV3-Small`), Transfer Learning, OOD Scoring (MSP, Entropy, LogSumExp Energy) |
-| **Local LLM / VLM** | Ollama (`qwen2.5vl:7b`) |
-| **Testing** | `pytest`, `httpx`, `flutter_test` |
-
----
-
-## System Architecture
-
-```mermaid
-flowchart LR
-    U[User / Flutter Client] -->|POST /api/food/analyze| API[FastAPI Backend]
-    U -->|POST /api/chat/send| API
-
-    subgraph Backend [FastAPI Application]
-        VAL[Image Validation\nMIME / 10MB / Pillow]
-        HYB[Hybrid Decision Engine\nhybrid / mobilenet_only / ollama_only]
-        MN[MobileNetV3-Small\n25-Class Local Classifier]
-        CHAT[Nutrition Chat Service\nVerified Answers + Knowledge Base + Validator]
-    end
-
-    API --> VAL --> HYB
-    HYB -->|Sequential VLM Check| OLL[Local Ollama\nqwen2.5vl:7b]
-    HYB -->|25-Class Inference + Energy Score| MN
-    API --> CHAT --> OLL
-```
-
----
-
-## Project Structure
-
-```text
-NutriAI/
-├── backend/
-│   ├── app/
-│   │   ├── main.py                        # FastAPI app, lifespan model loader, CORS
-│   │   ├── config.py                      # Pydantic Settings (.env)
-│   │   ├── models/schemas.py              # Request/Response Pydantic contracts
-│   │   ├── routers/
-│   │   │   ├── food.py                    # POST /api/food/analyze
-│   │   │   └── chat.py                    # POST /api/chat/send
-│   │   ├── services/
-│   │   │   ├── food_classifier.py         # MobileNetV3-Small inference service
-│   │   │   ├── food_recognition.py        # Ollama VLM recognition client
-│   │   │   ├── hybrid_food_analyzer.py    # Deterministic hybrid reconciliation engine
-│   │   │   ├── chat_assistant.py          # Ollama nutrition chat orchestrator
-│   │   │   ├── knowledge_service.py       # Nutrition knowledge base loader
-│   │   │   ├── verified_answers.py        # Verified nutrition Q&A lookup
-│   │   │   ├── response_validator.py      # Chat output safety/format validation
-│   │   │   └── nutrition.py               # Nutrition metadata mapping
-│   │   ├── knowledge/nutrition_basics.md  # Grounding knowledge base
-│   │   └── utils/image_processing.py      # Pillow validation & preprocessing
-│   ├── tests/                             # pytest backend test suite
-│   ├── .env.example                       # Environment variable template
-│   └── requirements.txt
-├── frontend/
-│   ├── lib/
-│   │   ├── main.dart                      # Flutter application entry & UI
-│   │   └── app/theme.dart                 # Application theme
-│   ├── test/                              # Flutter widget & food analysis tests
-│   └── pubspec.yaml
-├── ml/
-│   ├── prepare_25class_dataset.py         # Deduplication & SHA-256 leakage-free split
-│   ├── train_25class.py                   # MobileNetV3-Small 25-class training
-│   ├── evaluate_ood_25class.py            # OOD evaluation (MSP, Entropy, Energy)
-│   ├── prepare_hybrid_calibration_split.py # Deterministic calibration split pipeline
-│   └── ...                                # 15-class baseline, OOD & audit scripts
-├── .gitignore
-├── README.md
-└── README.tr.md
-```
-
-> **Note on Excluded Artifacts:** Large datasets (`ml/data/`), trained model checkpoints (`ml/models/*.pt`), and experiment artifacts (`ml/outputs/`) are intentionally excluded from Git via `.gitignore` to keep the repository lightweight and respect third-party dataset licensing.
-
----
-
-## Machine Learning & Model Performance
-
-### Dataset & Leakage Prevention
-
-- **Source Dataset:** `yunusserhat/TurkishFoods-25` (25 Turkish cuisine classes: `asure`, `baklava`, `biber_dolmasi`, `borek`, `cig_kofte`, `enginar`, `et_sote`, `gozleme`, `hamsi`, `hunkar_begendi`, `icli_kofte`, `ispanak`, `izmir_kofte`, `karniyarik`, `kebap`, `kisir`, `kuru_fasulye`, `lahmacun`, `lokum`, `manti`, `mucver`, `pirinc_pilavi`, `simit`, `taze_fasulye`, `yaprak_sarma`).
-- **Cleaning Pipeline (`ml/prepare_25class_dataset.py`):** Removed **662** problematic images (53 intra-train duplicates, 1 intra-eval duplicate, 10 train→eval cross-split leaks, 591 legacy 15-class eval protection removals, and 7 label conflicts) with verified **SHA-256 disjointness**.
-- **Clean Splits:** **8,507** training images and **1,145** validation images (the original test split was kept untouched).
-
-### Classification Metrics (`MobileNetV3-Small`, Transfer Learning)
-
-| Model Variant | Classes | Best Epoch | Val Accuracy | Macro F1 | Macro Precision | Macro Recall | Val Loss |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| **MobileNetV3-Small (25-class)** | 25 | 9 | **85.24%** | **85.18%** | **86.97%** | **84.23%** | `0.5620` |
-| MobileNetV3-Small (15-class baseline)* | 15 | 13 | 87.72% | 87.87% | 87.97% | 88.09% | `0.4766` |
-
-*\*The 15-class and 25-class models were evaluated on different class scopes and should not be compared directly as identical benchmarks.*
-
-### Out-of-Distribution (OOD) Detection Evaluation (25-Class Model)
-
-Evaluated on **1,145 In-Distribution (ID)** validation images vs. **600 OOD** images across 10 unseen food categories (**420 Far-OOD**: `french_fries`, `hamburger`, `hot_dog`, `pizza`, `sushi`, `tacos`, `waffles`; **180 Near-OOD**: `caesar_salad`, `lasagna`, `spaghetti_bolognese`):
-
-| OOD Scoring Method | All OOD AUROC (600) | All OOD FPR@95TPR |
-|---|---:|---:|
-| **LogSumExp Energy Score (`-Free Energy, T=1`)** | **88.87%** | **60.50%** |
-| Negative Softmax Entropy (`-Entropy`) | 85.19% | 66.83% |
-| Maximum Softmax Probability (`MSP`) | 83.55% | 71.17% |
-
-> **Calibration Note:** In production (`backend/app/config.py`), `HYBRID_OOD_ENERGY_THRESHOLD` defaults to `None` so no arbitrary threshold is enforced until the hybrid calibration pipeline is finalized.
-
----
-
-## API Endpoints
-
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/` | Returns API status message and version (`0.1.0`) |
-| `GET` | `/health` | Health check endpoint (`{"status": "healthy"}`) |
-| `POST` | `/api/food/analyze` | Accepts multipart `image` (`JPEG`/`PNG`/`WebP`, max 10 MB) and returns `FoodAnalysisResponse` (`status`, `source`, `food_name`, `display_name`, `confidence`, `energy_score`, `top3_predictions`, nutrition fields, `message`) |
-| `POST` | `/api/chat/send` | Accepts `ChatRequest` (`message`, `history`) and returns Turkish nutrition assistant `ChatResponse` |
-
----
-
-## Installation & Running
-
-### Prerequisites
-
-- **Python 3.13+**
-- **Flutter SDK** (Dart `^3.12.2`)
-- **Ollama** installed locally with `qwen2.5vl:7b` pulled (for VLM & AI chat features)
-
-### 1. Backend Setup
-
-```bash
-cd backend
+```powershell
 python -m venv .venv
-# Windows (PowerShell):
-.venv\Scripts\Activate.ps1
-# Linux / macOS:
-# source .venv/bin/activate
-
-pip install -r requirements.txt
-cp .env.example .env
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+.\.venv\Scripts\python.exe -m pip install torch torchvision
 ```
 
-> To enable local MobileNetV3-Small inference, install PyTorch/torchvision in the environment and place the trained checkpoint at `ml/models/mobilenetv3_small_25class.pt` (trained via `ml/train_25class.py`). If the checkpoint is absent, `hybrid` mode gracefully falls back to Ollama.
+The trained checkpoint is not in Git. Place an authorized copy at `ml/models/mobilenetv3_small_25class.pt`. Without it, hybrid analysis may use the Ollama fallback and the reported hybrid performance does not apply. Datasets and prediction caches are also excluded from Git; check their access and licensing separately.
 
-Run the FastAPI server:
+Use `ollama list` to check for `qwen2.5vl:7b`. If absent, `ollama pull qwen2.5vl:7b` downloads it; start `ollama serve` in a separate terminal if the server is not running. Both the model and backend use local loopback addresses.
 
-```bash
-uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```powershell
+cd backend
+..\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Run backend tests:
+In another terminal:
 
-```bash
-pytest
-```
-
-### 2. Local Ollama Setup
-
-```bash
-ollama pull qwen2.5vl:7b
-ollama serve
-```
-
-### 3. Frontend Setup (Flutter)
-
-```bash
+```powershell
 cd frontend
 flutter pub get
-flutter run -d chrome
+flutter run -d chrome --web-port 7358
 ```
 
-Run Flutter tests:
+Alternatively, run `flutter build web`, enter `build\web` and serve it with `python -m http.server 7358 --bind 127.0.0.1`. API documentation is at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs). `/health` reports process health; it does not itself prove that models or Ollama are available.
 
-```bash
-flutter test
+The Flutter API address is currently hard-coded to `127.0.0.1:8000`. On an Android device this means the device itself, not the development computer. Do not assume a phone can reach a separate backend without further network configuration and real-device verification.
+
+## API and tests
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/health` | Backend process health response |
+| POST | `/api/food/analyze` | Photo analysis using multipart `image` |
+| GET | `/api/food/catalog` | Foods, profiles and source metadata |
+| POST | `/api/food/nutrition/calculate` | Confirmed profile and gram-based calculation |
+| POST | `/api/chat/send` | Chat message and bounded history |
+
+```powershell
+# From the repository root
+cd backend
+..\.venv\Scripts\python.exe -m pytest -p no:cacheprovider -q tests
+cd ..\frontend
+flutter test --no-pub
+dart analyze --fatal-infos
 ```
 
----
-
-## Roadmap & Future Improvements
-
-- Complete hybrid OOD energy threshold calibration using the deterministic calibration split (`ml/prepare_hybrid_calibration_split.py`).
-- Integrate verified macro/micronutrient lookup tables for all recognized dishes (replacing placeholder nutrition fields).
-- Expand Turkish cuisine class coverage and add portion-size estimation.
-- Add containerization (Docker Compose) and CI workflows for automated testing.
+Latest verified results: **480/480 backend tests** in this documentation pass; **358/358 Flutter tests** in the preceding mobile check. Flutter was not rerun in this documentation pass. Tests do not establish real-device, clinical or general model performance.

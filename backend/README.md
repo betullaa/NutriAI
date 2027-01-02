@@ -1,70 +1,17 @@
-# NutriAI Backend
+# NutriAI backend
 
-Python 3.13+ ve FastAPI ile geliştirilmiş beslenme asistanı API.
+FastAPI backend'i yerel yemek analizi, besin kataloğu ve hesaplaması ile sohbet API'sini sunar. Güncel kurulum, model dosyası, API ve test bilgileri için [Türkçe proje README'sine](../README.tr.md) bakın.
 
-> **Not:** Yemek tanıma, besin değeri hesaplama ve AI sohbet servisleri
-> şu an iskelet (placeholder) olarak tanımlıdır. Gerçek AI entegrasyonu
-> sonraki aşamada eklenecek.
+Varsayılan analiz modu `hybrid`, hibrit politika `raw_90`'dır. MobileNet checkpoint'i Git dışında `ml/models/mobilenetv3_small_25class.pt` altında beklenir; Ollama görsel ve sohbet modeli `qwen2.5vl:7b` için yerel sunucu gerekir. Checkpoint eksikliğinde geri dönüş davranışı ve performans sınırlamaları ana README'de açıklanır.
 
-## Kurulum
+| Yöntem | Yol | Amaç |
+|---|---|---|
+| GET | `/health` | Süreç sağlık yanıtı; model kullanılabilirliğini doğrulamaz |
+| POST | `/api/food/analyze` | Multipart görsel analizi |
+| GET | `/api/food/catalog` | Yerel katalog ve profil bilgileri |
+| POST | `/api/food/nutrition/calculate` | Kullanıcı onaylı gramaj hesabı |
+| POST | `/api/chat/send` | Sınırlı geçmişle Türkçe sohbet |
 
-```bash
-# 1. Sanal ortam oluşturun
-python -m venv venv
-venv\Scripts\activate
+API şeması çalışan yerel sunucuda [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) adresindedir. Web CORS ayarları localhost ve 127.0.0.1 geliştirme origin'leri içindir. İstemci adresleri şu anda loopback kullandığından Android cihazın ayrı bir bilgisayardaki backend'e erişimi ayrıca yapılandırılmalıdır.
 
-# 2. Bağımlılıkları yükleyin
-pip install -r requirements.txt
-
-# 3. Ortam değişkenlerini ayarlayın
-copy .env.example .env
-# .env dosyasını düzenleyip gerekli değerleri girin
-
-# 4. Sunucuyu başlatın
-uvicorn app.main:app --reload
-```
-
-API dokümanı: http://localhost:8000/docs
-
-## Ortam Değişkenleri (.env)
-
-**ÖNEMLİ:** `.env` dosyası hassas bilgiler (API anahtarları vb.) içerebilir.
-Bu dosya, projenin **kök `.gitignore`** dosyası oluşturulup `.env` girişinin
-mevcut olduğu doğrulanana kadar **oluşturulmamalıdır**. Aksi halde gizli
-bilgiler yanlışlıkla Git geçmişine kaydedilebilir.
-
-Adımlar:
-1. Önce kök `.gitignore` dosyasında `.env` satırının bulunduğunu doğrulayın.
-2. Ardından `copy .env.example .env` ile `.env` dosyasını oluşturun.
-3. `.env` dosyasını düzenleyip gerekli değerleri girin.
-
-## API Endpoint'leri
-
-| Metod | Yol | Açıklama | Durum |
-|-------|-----|----------|-------|
-| GET | `/` | API durumu | ✅ Aktif |
-| GET | `/health` | Sağlık kontrolü | ✅ Aktif |
-| POST | `/api/food/analyze` | Yemek fotoğrafı analizi | 🔲 İskelet |
-| POST | `/api/chat/send` | Beslenme asistanı sohbet | 🔲 İskelet |
-
-## CORS Yapılandırması
-
-CORS (Cross-Origin Resource Sharing) ayarı **yalnızca Flutter web istemcisi**
-için gereklidir. Tarayıcı güvenlik politikaları gereği, farklı bir origin'den
-(ör. `localhost:8080`) API'ye istek gönderilirken CORS başlıkları zorunludur.
-
-**Şu an izin verilen origin'ler (geliştirme ortamı):**
-- `http://localhost:8080` — Flutter web varsayılan portu
-- `http://localhost:3000`, `http://localhost:5000` — Alternatif portlar
-- Aynı adreslerin `127.0.0.1` varyantları
-
-**Mobil ve Masaüstü İstemciler:**
-Android, iOS, Windows, macOS ve Linux Flutter istemcileri tarayıcı ortamında
-çalışmadıkları için tarayıcıların uyguladığı CORS kısıtlamalarına tabi
-değildir.
-
-**Güvenlik Notu:**
-`allow_origins=["*"]` (tüm kaynaklara izin) kullanılmamıştır.
-Yalnızca bilinen geliştirme origin'leri beyaz listeye alınmıştır.
-Üretime geçişte bu liste yalnızca gerçek alan adınızı içerecek şekilde
-güncellenmelidir.
+Besin değerlerinin kaynakları ve tarif sınırları [NUTRITION_SOURCES.md](app/data/NUTRITION_SOURCES.md) dosyasında, bağımsız değerlendirme sonuçları [INDEPENDENT_RESULTS.md](../ml/INDEPENDENT_RESULTS.md) dosyasındadır. Sohbetin doğrulanmamış genel açıklamaları kaynaklı kanıt sayılmamalıdır.

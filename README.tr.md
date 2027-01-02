@@ -1,242 +1,107 @@
-<div align="center">
-
 # NutriAI
 
-**Hibrit Türk Mutfağı Yemek Tanıma ve Yapay Zekâ Destekli Beslenme Asistanı**
+**Yerel hibrit yemek tanıma ve Türkçe beslenme asistanı** · [English](README.md)
 
-[![English](https://img.shields.io/badge/Language-English-1f6feb?style=for-the-badge)](README.md)
-[![Türkçe](https://img.shields.io/badge/Dil-T%C3%BCrk%C3%A7e-e11d48?style=for-the-badge)](README.tr.md)
+NutriAI, yemek fotoğrafı analizini, kaynaklı besin kataloğunu, kullanıcı tarafından girilen öğünleri ve genel beslenme sohbetini bir araya getiren bir öğrenci projesidir. Tanıma ve besin değerleri tahmindir; uygulama tıbbi tanı, kişiye özel tedavi veya diyet önerisi sunmaz.
 
-[![Durum](https://img.shields.io/badge/Durum-Geli%C5%9Ftirme%20A%C5%9Famas%C4%B1nda%20(v0.1.0)-f59e0b?style=flat-square)]()
-[![Python](https://img.shields.io/badge/Python-3.13+-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![PyTorch](https://img.shields.io/badge/PyTorch-MobileNetV3--Small-EE4C2C?style=flat-square&logo=pytorch&logoColor=white)](https://pytorch.org/)
-[![Flutter](https://img.shields.io/badge/Flutter-Dart%203.12+-02569B?style=flat-square&logo=flutter&logoColor=white)](https://flutter.dev/)
-[![Ollama](https://img.shields.io/badge/Ollama-qwen2.5vl%3A7b-111827?style=flat-square)](https://ollama.com/)
+## Özellikler ve sınırlamalar
 
-</div>
+- **Yemek analizi:** 25 Türk yemeği sınıfı için MobileNetV3-Small ve yerel Ollama `qwen2.5vl:7b` çıktıları hibrit karar kurallarıyla değerlendirilir. Sonuç `predicted`, `uncertain`, `not_food` veya `error` olabilir. Geçerli bir doğrulanmamış Ollama adayı, nihai kararın yerine geçmeden ayrıca gösterilebilir. Model skoru kesin doğruluk değildir.
+- **Besin kataloğu:** `backend/app/data/foods.v1.json` sürüm **1.3.0**, 91 yemek/gıda ve 89 doğrulanmış referans profili içerir; 17 yemek profilsizdir. Bazı kayıtlar birden fazla tarif varyantına sahiptir. Hamsi profili yalnızca yağı süzülmüş konserve Avrupa hamsisini temsil eder; hamsi tavaya genellenmez. Kaynaklar ve kapsam [besin kaynağı belgesinde](backend/app/data/NUTRITION_SOURCES.md) açıklanır.
+- **Porsiyon hesabı:** Kullanıcı yemek, uygun profil ve gramajı açıkça seçip onaylar. Backend, tüketime hazır yenilebilir ürün için 100 g referansını seçilen gramaja ölçekler. Fotoğraftan ağırlık ölçülmez ve profili olmayan yemeğe değer uydurulmaz.
+- **Manuel öğün:** Kullanıcı kendi ambalaj değerlerini gram, mililitre veya açık miktarlı porsiyon temelinde girebilir; birimler arasında yoğunluk varsayımıyla dönüşüm yapılmaz. Eksik değerler `null`, gerçek sıfırlar sıfır kalır. Kayıt, katalog verisinden ayrı olarak **kullanıcı tarafından girildi** diye etiketlenir ve açık onay gerektirir.
+- **Yerel profil ve geçmiş:** Profil, isteğe bağlı kullanıcı hedefleri ve onaylanmış öğünler Flutter `shared_preferences` aracılığıyla cihazda veya tarayıcı alanında saklanır. Günlük özet kayıtlı öğünlerden hesaplanır; eksik değerler kısmi toplam veya veri yok olarak gösterilir. Profil ve öğün geçmişi ayrı silinir. Yerel depolama şifreleme garantisi vermez; tarayıcı verilerinin temizlenmesi kayıtları silebilir. Çoklu sekmeler arasında eşzamanlı yazma garantisi yoktur.
+- **Asistan:** Güvenlik kontrolü ve katalog hesapları önce çalışır. İlgili bilgi bankası bölümlerinden desteklenen yanıtlarda kaynak bilgisi gösterilir. Kaynak eşleşmesi olmayan bazı düşük riskli sorularda, uygun görülen yerel model açıklaması açıkça **doğrulanmamış** olarak etiketlenir; bazı sorular reddedilir veya açıklama istenir. Kurallar ve model hataları tüm yanlış bilgileri veya riskleri önleyemez. Sohbet bellekte tutulur ve kullanıcı tarafından temizlenebilir; profil hedefleri ve öğün geçmişi otomatik olarak sohbete eklenmez.
 
----
-
-## Proje Hakkında
-
-**NutriAI**, yemek fotoğraflarından Türk mutfağına özgü yemekleri tanımak ve kullanıcılara güvenilir, Türkçe beslenme rehberliği sunmak amacıyla geliştirilen uçtan uca bir bilgisayarlı görü ve yapay zekâ asistanı uygulamasıdır.
-
-Proje; 25 Türk yemeği sınıfı üzerinde transfer öğrenme (transfer learning) ile eğitilmiş **PyTorch MobileNetV3-Small** sınıflandırıcısını, yerel **Ollama (`qwen2.5vl:7b`)** görsel-dil modeliyle deterministik bir **hibrit karar motorunda** birleştirir. Sistem **FastAPI** backend üzerinden servis edilir ve **Flutter** istemcisi aracılığıyla kullanılır.
-
-> **Geliştirme Durumu:** NutriAI **hâlen aktif geliştirme aşamasındadır (`v0.1.0`)**. FastAPI backend servisi, hibrit yemek tanıma karar motoru, 25 sınıflı MobileNetV3-Small eğitim/OOD değerlendirme hattı, Ollama tabanlı Türkçe beslenme sohbeti ve Flutter istemci entegrasyonu otomatik testlerle birlikte uygulanmıştır. Üretim OOD eşiği kalibrasyonu ve kapsamlı besin değeri entegrasyonu devam etmektedir.
-
----
-
-## Projenin Amacı ve Çözülen Problem
-
-Genel amaçlı yemek sınıflandırıcıları yerel Türk yemeklerinde düşük başarı gösterebilmekte ve eğitim dağılımı dışındaki (OOD) yemekler veya yemek dışı görseller karşısında aşırı güvenli (overconfident) yanlış tahminler üretebilmektedir. Yalnızca bulut tabanlı büyük modellere bağlı kalmak ise gecikme, maliyet ve gizlilik sorunları doğurur.
-
-NutriAI bu problemlere şu yaklaşımlarla çözüm sunar:
-- Temizlenmiş ve yinelenen/sızıntılı örneklerden arındırılmış 25 Türk yemeği sınıfı üzerinde hafif ve yerel çalışabilen **MobileNetV3-Small** sınıflandırıcısı eğitir.
-- Bilinen yemeklerle dağılım dışı (OOD) görselleri ayırt edebilmek için **MSP, Negatif Softmax Entropisi ve LogSumExp Enerji Skoru** yöntemlerini deneysel olarak karşılaştırır.
-- **Ollama (`qwen2.5vl:7b`)** ve **MobileNetV3-Small** çıktılarını deterministik bir sıralı karar motorunda (`hybrid_food_analyzer.py`) uzlaştırır; `hybrid`, `mobilenet_only` ve `ollama_only` çalışma modlarını destekler.
-- Türkçe beslenme sohbet asistanını kaynaklı bilgi bankası (`nutrition_basics.md`), doğrulanmış yanıtlar ve yanıt doğrulama kurallarıyla sınırlandırır.
-
----
-
-## Temel Özellikler
-
-- **Hibrit Yemek Tanıma Karar Motoru:** Yerel Ollama VLM (`qwen2.5vl:7b`) ile 25 sınıflı MobileNetV3-Small çıktılarını deterministik kurallarla birleştirir (`hybrid`, `mobilenet_only`, `ollama_only`).
-- **Görsel Bütünlük ve Güvenlik Doğrulaması:** İzin verilen MIME türleri (`JPEG`, `PNG`, `WebP`), maksimum 10 MB boyut sınırı ve Pillow tabanlı gerçek format doğrulaması.
-- **25 Sınıflı Türk Yemeği Sınıflandırıcısı:** Transfer öğrenme ile eğitilmiş `MobileNetV3-Small` üzerinden en olası sınıf, ilk 3 tahmin (`top3_predictions`), ham softmax güven skoru ve LogSumExp enerji skoru üretimi.
-- **OOD Tespiti Araştırma Hattı:** 600 Uzak-OOD ve Yakın-OOD örneği üzerinde MSP, Negatif Entropi ve LogSumExp Enerji Skoru değerlendirmesi ile deterministik hibrit kalibrasyon veri ayrımı.
-- **Yapay Zekâ Destekli Beslenme Asistanı:** Yerel Ollama modeli, beslenme bilgi bankası, doğrulanmış hazır yanıtlar ve yanıt denetleyicisi ile Türkçe sohbet.
-- **Flutter İstemcisi:** Görsel seçimi (`image_picker`), FastAPI bağlantısı, tanıma durumu/kaynak/güven meta verilerinin gösterimi ve sohbet arayüzü.
-- **Otomatik Test Altyapısı:** Backend API/servis/hibrit motor için `pytest`, Flutter tarafı için `flutter_test` testleri.
-
----
-
-## Kullanılan Teknolojiler
-
-| Katman | Teknolojiler |
-|---|---|
-| **Frontend** | Flutter, Dart (`^3.12.2`), `http`, `http_parser`, `image_picker` |
-| **Backend** | Python `>=3.13`, FastAPI, Uvicorn, Pydantic / Pydantic Settings, Pillow, `httpx` |
-| **Makine Öğrenmesi** | PyTorch, `torchvision` (`MobileNetV3-Small`), Transfer Learning, OOD Skorlama (MSP, Entropi, LogSumExp Enerji) |
-| **Yerel LLM / VLM** | Ollama (`qwen2.5vl:7b`) |
-| **Test** | `pytest`, `httpx`, `flutter_test` |
-
----
-
-## Sistem Mimarisi
+## Mimari
 
 ```mermaid
 flowchart LR
-    U[Kullanıcı / Flutter İstemcisi] -->|POST /api/food/analyze| API[FastAPI Backend]
-    U -->|POST /api/chat/send| API
-
-    subgraph Backend [FastAPI Uygulaması]
-        VAL[Görsel Doğrulama\nMIME / 10MB / Pillow]
-        HYB[Hibrit Karar Motoru\nhybrid / mobilenet_only / ollama_only]
-        MN[MobileNetV3-Small\n25 Sınıflı Yerel Model]
-        CHAT[Beslenme Sohbet Servisi\nDoğrulanmış Yanıt + Bilgi Bankası + Denetleyici]
-    end
-
-    API --> VAL --> HYB
-    HYB -->|Sıralı VLM Kontrolü| OLL[Yerel Ollama\nqwen2.5vl:7b]
-    HYB -->|25 Sınıf Çıkarımı + Enerji Skoru| MN
-    API --> CHAT --> OLL
+    UI[Flutter: analiz, manuel giriş, geçmiş, profil ve sohbet]
+    STORE[Yerel shared_preferences: profil ve öğünler]
+    API[FastAPI]
+    CAT[Sürümlü yerel besin kataloğu]
+    KB[Beslenme bilgi bankası]
+    Q[Ollama: qwen2.5vl:7b]
+    MN[MobileNetV3-Small: 25 sınıf]
+    UI --> STORE
+    UI -->|Analiz, katalog, hesaplama, sohbet| API
+    API --> CAT
+    API --> KB
+    API --> Q
+    API --> MN
 ```
 
----
+Flutter/Dart arayüzü Material 3 ve Türkçe yerelleştirme kullanır. Backend Python, FastAPI, Pydantic, Pillow ve HTTPX; sınıflandırıcı PyTorch/torchvision; görsel ve sohbet modeli yerel Ollama kullanır. Görsel hibrit akışında önce Ollama çalışır; geçersiz, `uncertain`, `not_food` veya hata sonuçlarında MobileNet çalıştırılmadan sonuç dönebilir. Model yüklenemediğinde belirli durumlarda Ollama geri dönüşü kullanılır; çalışma zamanı hatası sessizce başarıya dönüştürülmez.
 
-## Proje Klasör Yapısı
+Varsayılan `hybrid` modunun politikası **raw_90**'dır: ham MSP eşiği `0.90`, ham LogSumExp enerji eşiği `4.639540178681511`; etiket kuralları `4C.2-v1`. Değerlendirilen sıcaklık ölçeklemesi `T=1.3337359826` üretim kararındaki ham MSP'nin yerine uygulanmaz. `mobilenet_only`, `ollama_only` ve `legacy` karşılaştırma seçenekleri de kodda bulunur. `HYBRID_OOD_ENERGY_THRESHOLD` isteğe bağlı **legacy** ayarıdır; raw_90'ın sabit eşiği değildir.
 
-```text
-NutriAI/
-├── backend/
-│   ├── app/
-│   │   ├── main.py                        # FastAPI uygulaması, lifespan model yükleyici, CORS
-│   │   ├── config.py                      # Pydantic Settings (.env)
-│   │   ├── models/schemas.py              # İstek/Yanıt Pydantic şemaları
-│   │   ├── routers/
-│   │   │   ├── food.py                    # POST /api/food/analyze
-│   │   │   └── chat.py                    # POST /api/chat/send
-│   │   ├── services/
-│   │   │   ├── food_classifier.py         # MobileNetV3-Small çıkarım servisi
-│   │   │   ├── food_recognition.py        # Ollama VLM tanıma istemcisi
-│   │   │   ├── hybrid_food_analyzer.py    # Deterministik hibrit karar motoru
-│   │   │   ├── chat_assistant.py          # Ollama beslenme sohbet orkestrasyonu
-│   │   │   ├── knowledge_service.py       # Beslenme bilgi bankası yükleyici
-│   │   │   ├── verified_answers.py        # Doğrulanmış hazır yanıtlar
-│   │   │   ├── response_validator.py      # Sohbet yanıtı güvenlik/biçim denetimi
-│   │   │   └── nutrition.py               # Besin bilgisi eşleme servisi
-│   │   ├── knowledge/nutrition_basics.md  # Beslenme bilgi bankası
-│   │   └── utils/image_processing.py      # Pillow doğrulama ve ön işleme
-│   ├── tests/                             # pytest backend testleri
-│   ├── .env.example                       # Ortam değişkeni şablonu
-│   └── requirements.txt
-├── frontend/
-│   ├── lib/
-│   │   ├── main.dart                      # Flutter uygulama girişi ve arayüz
-│   │   └── app/theme.dart                 # Uygulama teması
-│   ├── test/                              # Flutter widget ve yemek analizi testleri
-│   └── pubspec.yaml
-├── ml/
-│   ├── prepare_25class_dataset.py         # Yinelenen ve sızıntılı görsel temizliği
-│   ├── train_25class.py                   # 25 sınıflı MobileNetV3-Small eğitimi
-│   ├── evaluate_ood_25class.py            # OOD değerlendirme (MSP, Entropi, Enerji)
-│   ├── prepare_hybrid_calibration_split.py # Deterministik kalibrasyon ayrımı
-│   └── ...                                # 15 sınıflı temel model, OOD ve denetim betikleri
-├── .gitignore
-├── README.md
-└── README.tr.md
-```
+## Bağımsız performans ve deneyler
 
-> **Hariç Tutulan Dosyalar Hakkında:** Büyük veri setleri (`ml/data/`), eğitilmiş model ağırlıkları (`ml/models/*.pt`) ve deney çıktıları (`ml/outputs/`), depo boyutunu korumak ve üçüncü parti veri seti lisanslarına uymak amacıyla `.gitignore` ile bilinçli olarak Git dışında bırakılmıştır.
+Önceden sabitlenen, çakışma denetimiyle filtrelenmiş bağımsız kümede 1.078 dağılım içi (ID) yemek ve 493 yemek dışı görsel değerlendirilmiştir. Bunlar belirtilen tarihsel değerlendirme protokolünün sonuçlarıdır; sonradan eklenen katalog veya arayüz özelliklerinin bağımsız değerlendirmesi değildir. Kayıtlı sonuçlara göre:
 
----
+| Ölçüt | Sonuç |
+|---|---:|
+| MobileNet ID Top-1 | 894/1.078 (%82,93) |
+| MobileNet ID Top-3 | 1.017/1.078 (%94,34) |
+| MobileNet ID Macro F1 | %82,69 |
+| raw_90 ile doğru ID yemek tanıma | 479/1.078 (%44,43) |
+| raw_90 kabul edilen yemek tahminlerinin doğruluğu | 479/513 (%93,37) |
+| raw_90 yemek tahmini kapsamı | 513/1.571 (%32,65) |
+| raw_90 Non-Food yanlış yemek kabulü | 1/493 (%0,20) |
 
-## Yapay Zekâ, Veri Seti ve Model Performansı
+Kabul edilen tahminlerin doğruluğu, tüm ID görsellerinde doğru tanıma oranı değildir. Filtreleme 76 görseli ihtiyatla dışlamıştır; bağımsız OOD yemek test kümesi yoktur. Etiket eşleştirme sınırları, doğrulanamayan adlar ve sınıf dağılımı sonuçların yorumunu etkiler. Protokol, diğer sistemlerin karşılaştırması ve paydalar [bağımsız sonuçlarda](ml/INDEPENDENT_RESULTS.md) bulunur.
 
-### Veri Seti ve Sızıntı Önleme
+Çizim doğrulaması ve karar alternatifleri üretime alınmış değildir. Küçük geliştirme deneyinde açık çizimlerde gözlenen başarı fotogerçekçi sentetik görsellere genellenmemiştir; ayrıntılar [tanıma deneylerinde](ml/RECOGNITION_EXPERIMENTS.md), kaynak destekli sohbet deneyi sınırlamaları [24.4](ml/CHAT_RAG_EXPERIMENT.md) ve [24.5](ml/CHAT_HYBRID_EXPERIMENT.md) raporlarındadır.
 
-- **Kaynak Veri Seti:** `yunusserhat/TurkishFoods-25` (25 Türk yemeği sınıfı: `asure`, `baklava`, `biber_dolmasi`, `borek`, `cig_kofte`, `enginar`, `et_sote`, `gozleme`, `hamsi`, `hunkar_begendi`, `icli_kofte`, `ispanak`, `izmir_kofte`, `karniyarik`, `kebap`, `kisir`, `kuru_fasulye`, `lahmacun`, `lokum`, `manti`, `mucver`, `pirinc_pilavi`, `simit`, `taze_fasulye`, `yaprak_sarma`).
-- **Temizleme Hattı (`ml/prepare_25class_dataset.py`):** **662** sorunlu örnek (53 eğitim içi tekrar, 1 doğrulama içi tekrar, 10 eğitim→doğrulama sızıntısı, 591 eski 15 sınıf doğrulama koruma çıkarımı, 7 etiket çakışması) **SHA-256 ayrıklığı** doğrulanarak çıkarılmıştır.
-- **Temiz Veri Bölünmesi:** **8.507** eğitim ve **1.145** doğrulama görseli (orijinal test kümesine dokunulmamıştır).
+## Kurulum ve çalıştırma
 
-### Sınıflandırma Metrikleri (`MobileNetV3-Small`, Transfer Learning)
+Aşağıdaki komutlar proje kökünden Windows PowerShell içindir. Python 3.13+, Dart `^3.12.2` içeren Flutter SDK ve yerel Ollama gerekir. Paket ve model kurulumu internet kullanabilir; GPU uyumlu PyTorch kurulumu için [resmî PyTorch kurulum yönergelerini](https://pytorch.org/get-started/locally/) izleyin.
 
-| Model | Sınıf Sayısı | En İyi Epoch | Doğrulama Doğruluğu | Makro F1 | Makro Kesinlik | Makro Duyarlılık | Doğrulama Kaybı |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| **MobileNetV3-Small (25 sınıf)** | 25 | 9 | **%85,24** | **%85,18** | **%86,97** | **%84,23** | `0.5620` |
-| MobileNetV3-Small (15 sınıf temel)* | 15 | 13 | %87,72 | %87,87 | %87,97 | %88,09 | `0.4766` |
-
-*\*15 sınıflı ve 25 sınıflı modeller farklı veri/sınıf kapsamlarında değerlendirildiği için doğrudan karşılaştırılmamalıdır.*
-
-### Dağılım Dışı (OOD) Tespiti Değerlendirmesi (25 Sınıflı Model)
-
-**1.145 Dağılım İçi (ID)** doğrulama görseli ile 10 farklı kategoriden **600 OOD** görseli (**420 Uzak-OOD**: `french_fries`, `hamburger`, `hot_dog`, `pizza`, `sushi`, `tacos`, `waffles`; **180 Yakın-OOD**: `caesar_salad`, `lasagna`, `spaghetti_bolognese`) üzerinde değerlendirilmiştir:
-
-| OOD Skorlama Yöntemi | Tüm OOD AUROC (600) | Tüm OOD FPR@95TPR |
-|---|---:|---:|
-| **LogSumExp Enerji Skoru (`-Free Energy, T=1`)** | **%88,87** | **%60,50** |
-| Negatif Softmax Entropisi (`-Entropy`) | %85,19 | %66,83 |
-| Maximum Softmax Probability (`MSP`) | %83,55 | %71,17 |
-
-> **Kalibrasyon Notu:** Üretim yapılandırmasında (`backend/app/config.py`) `HYBRID_OOD_ENERGY_THRESHOLD` varsayılan olarak `None` tanımlıdır; hibrit kalibrasyon çalışması tamamlanana kadar keyfi bir eşik uygulanmaz.
-
----
-
-## API Endpoint Bilgileri
-
-| Metot | Endpoint | Açıklama |
-|---|---|---|
-| `GET` | `/` | API çalışma durumu ve sürüm (`0.1.0`) bilgisini döndürür |
-| `GET` | `/health` | Sağlık kontrolü (`{"status": "healthy"}`) |
-| `POST` | `/api/food/analyze` | Multipart `image` (`JPEG`/`PNG`/`WebP`, maks. 10 MB) alır ve `FoodAnalysisResponse` döndürür (`status`, `source`, `food_name`, `display_name`, `confidence`, `energy_score`, `top3_predictions`, besin alanları, `message`) |
-| `POST` | `/api/chat/send` | `ChatRequest` (`message`, `history`) alır ve Türkçe beslenme asistanı yanıtı (`ChatResponse`) döndürür |
-
----
-
-## Kurulum ve Çalıştırma
-
-### Gereksinimler
-
-- **Python 3.13+**
-- **Flutter SDK** (Dart `^3.12.2`)
-- **Ollama** (yerel olarak kurulu ve `qwen2.5vl:7b` modeli indirilmiş)
-
-### 1. Backend Kurulumu
-
-```bash
-cd backend
+```powershell
 python -m venv .venv
-# Windows (PowerShell):
-.venv\Scripts\Activate.ps1
-# Linux / macOS:
-# source .venv/bin/activate
-
-pip install -r requirements.txt
-cp .env.example .env
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+.\.venv\Scripts\python.exe -m pip install torch torchvision
 ```
 
-> Yerel MobileNetV3-Small çıkarımı için ortamda PyTorch/torchvision kurulu olmalı ve eğitilmiş ağırlık dosyası `ml/models/mobilenetv3_small_25class.pt` yolunda bulunmalıdır (`ml/train_25class.py` ile üretilebilir). Model dosyası yoksa `hybrid` mod güvenli şekilde Ollama fallback ile çalışır.
+Eğitilmiş checkpoint Git'te bulunmaz. Yetkili yerel kopyayı `ml/models/mobilenetv3_small_25class.pt` konumuna yerleştirin; yoksa hibrit değerlendirme MobileNet olmadan çalışır ve yukarıdaki hibrit performans sonucu geçerli sayılmaz. Veri kümeleri ve deney önbellekleri de Git'e dahil değildir. Ayrı veri/model kaynaklarının erişim ve lisans koşullarını kontrol edin.
 
-FastAPI sunucusunu başlatma:
+Ollama'nın çalıştığını ve modelin kurulu olduğunu `ollama list` ile kontrol edin. Model yoksa kullanıcı onayı ve uygun kaynak koşullarıyla `ollama pull qwen2.5vl:7b` kullanılabilir; sunucu çalışmıyorsa ayrı terminalde `ollama serve` başlatılır. Model ve backend aynı makinede yerel döngü adreslerini kullanır.
 
-```bash
-uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```powershell
+cd backend
+..\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Backend testlerini çalıştırma:
+Başka bir terminalde:
 
-```bash
-pytest
-```
-
-### 2. Yerel Ollama Kurulumu
-
-```bash
-ollama pull qwen2.5vl:7b
-ollama serve
-```
-
-### 3. Frontend Kurulumu (Flutter)
-
-```bash
+```powershell
 cd frontend
 flutter pub get
-flutter run -d chrome
+flutter run -d chrome --web-port 7358
 ```
 
-Flutter testlerini çalıştırma:
+Yerel web derlemesini sunmak için `flutter build web` ardından `cd build\web` ve `python -m http.server 7358 --bind 127.0.0.1` kullanılabilir. API dokümanı: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs). `/health` süreç sağlık yanıtıdır; model veya Ollama kullanılabilirliğini tek başına doğrulamaz.
 
-```bash
-flutter test
+Flutter istemcisindeki API adresi şu anda `127.0.0.1:8000` olarak sabittir. Android cihazda bu adres bilgisayarı değil cihazın kendisini gösterir; mevcut haliyle telefondan ayrı bilgisayardaki backend'e bağlantı varsayılmamalıdır. Gerçek cihaz kurulumu ve ağ yapılandırması ayrıca doğrulanmalıdır.
+
+## API ve testler
+
+| Yöntem | Yol | Amaç |
+|---|---|---|
+| GET | `/health` | Backend süreç sağlık yanıtı |
+| POST | `/api/food/analyze` | `image` multipart alanıyla fotoğraf analizi |
+| GET | `/api/food/catalog` | Yemekler, profiller ve kaynak metaverisi |
+| POST | `/api/food/nutrition/calculate` | Onaylı profil ve gramajla porsiyon hesabı |
+| POST | `/api/chat/send` | Mesaj ve sınırlı konuşma geçmişiyle sohbet |
+
+```powershell
+# Proje kökünden
+cd backend
+..\.venv\Scripts\python.exe -m pytest -p no:cacheprovider -q tests
+cd ..\frontend
+flutter test --no-pub
+dart analyze --fatal-infos
 ```
 
----
-
-## Gelecekte Yapılabilecek Geliştirmeler
-
-- Deterministik kalibrasyon bölünmesi (`ml/prepare_hybrid_calibration_split.py`) kullanılarak üretim OOD enerji eşiğinin kalibre edilmesi.
-- Tanınan yemekler için doğrulanmış makro ve mikro besin değeri veri tabanının entegre edilmesi.
-- Türk mutfağı sınıf sayısının artırılması ve porsiyon tahmini eklenmesi.
-- Docker Compose ve otomatik CI test hatlarının eklenmesi.
+Son doğrulanan sonuçlar: **480/480 backend testi** bu dokümantasyon çalışmasında; **358/358 Flutter testi** önceki mobil kontrolünde başarılı. Flutter sayısı bu dokümantasyon turunda yeniden çalıştırılmamıştır. Testler gerçek cihaz, klinik güvenlik veya genel model başarısı garantisi değildir.
