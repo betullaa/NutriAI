@@ -42,7 +42,7 @@ def catalog():
 
 def test_catalog_versions_and_nutrient_definitions(catalog):
     assert catalog["schema_version"] == "1.0.0"
-    assert catalog["catalog_version"] == "1.2.0"
+    assert catalog["catalog_version"] == "1.3.0"
     assert catalog["reference_basis_g"] == 100
     definitions = catalog["nutrient_definitions"]
     expected = dict(zip(NUTRIENT_KEYS, (1008, 1003, 1005, 1004, 1079)))
@@ -84,9 +84,9 @@ def test_catalog_scope_and_source_integrity(catalog):
     foods = catalog["foods"]
     profiles = [profile for food in foods for profile in food["profiles"]]
     independent = [food for food in foods if food["model_class"] is None]
-    assert (len(foods), len(profiles), len(independent)) == (91, 88, 66)
-    assert sum(not food["profiles"] for food in foods) == 18
-    assert len({p["source"]["fndds_food_code"] for p in profiles}) == 88
+    assert (len(foods), len(profiles), len(independent)) == (91, 89, 66)
+    assert sum(not food["profiles"] for food in foods) == 17
+    assert len({p["source"]["fndds_food_code"] for p in profiles}) == 89
     for food in independent:
         assert food["profiles"]
         for profile in food["profiles"]:
@@ -137,6 +137,20 @@ def test_verified_profile(catalog, food_id, suffix, code, fdc_id, values):
         assert source["source_url"] == f"https://fdc.nal.usda.gov/food-details/{fdc_id}/nutrients"
     else:
         assert source["source_url"].startswith("https://www.ars.usda.gov/")
+
+
+def test_canned_drained_anchovy_profile_is_not_generalized(catalog):
+    food = next(food for food in catalog["foods"] if food["food_id"] == "hamsi")
+    profile, = food["profiles"]
+    assert food["model_class"] == "hamsi" and food["nutrition_available"] is True
+    assert profile["profile_id"] == "hamsi_fndds_26101110"
+    assert profile["source"]["source_record_id"] == "26101110"
+    assert profile["source"]["fdc_id"] is None
+    assert profile["match_scope"] == "specific_variant"
+    assert profile["requires_user_confirmation"] is True
+    assert "süzülmüş" in profile["name_tr"] and "hamsi tava" in profile["limitations"]
+    assert tuple(profile["nutrients"][key] for key in NUTRIENT_KEYS) == (210, 28.89, 0, 9.71, 0)
+    assert profile["nutrients"]["carbs_available_g"] is None
 
 
 def test_catalog_sources(catalog):

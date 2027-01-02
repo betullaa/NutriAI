@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "catalog_version": "1.2.0",
+  "catalog_version": "1.3.0",
   "reference_basis_g": 100,
   "nutrient_definitions": {
     "energy_kcal": {
@@ -190,8 +190,38 @@
       "name_tr": "Hamsi",
       "name_en": "Anchovy",
       "aliases": [],
-      "nutrition_available": false,
-      "profiles": []
+      "nutrition_available": true,
+      "profiles": [
+        {
+          "profile_id": "hamsi_fndds_26101110",
+          "name_tr": "Yağda konserve Avrupa hamsisi, süzülmüş",
+          "name_en": "European anchovy, canned in oil, drained",
+          "preparation": "Yağ içinde konserve edilmiş Avrupa hamsisinin yağı süzülmüş yenilebilir kısmı.",
+          "basis_g": 100,
+          "edible_basis": "ready_to_eat_edible_portion",
+          "source_verification": "verified",
+          "match_scope": "specific_variant",
+          "requires_user_confirmation": true,
+          "limitations": "Yalnızca yağı süzülmüş konserve Avrupa hamsisi içindir; hamsi tava, fırında veya taze hamsi için kullanılmamalıdır. Kaynakta sodyum içeriği yüksektir; tarif ve ürün değerleri değişebilir.",
+          "nutrients": {
+            "energy_kcal": 210,
+            "protein_g": 28.89,
+            "carbs_total_g": 0,
+            "carbs_available_g": null,
+            "fat_g": 9.71,
+            "fiber_g": 0
+          },
+          "source": {
+            "source_id": "usda_fndds_2021_2023",
+            "source_record_id": "26101110",
+            "fndds_food_code": "26101110",
+            "fdc_id": null,
+            "original_food_description": "Fish, anchovy",
+            "source_url": "https://fdc.nal.usda.gov/download-datasets/",
+            "source_file": "2021-2023 FNDDS At A Glance - FNDDS Nutrient Values.xlsx"
+          }
+        }
+      ]
     },
     {
       "food_id": "hunkar_begendi",

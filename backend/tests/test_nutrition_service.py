@@ -29,7 +29,7 @@ def use_temp_catalog(monkeypatch, tmp_path):
 def test_load_catalog_from_another_working_directory(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     catalog = nutrition.load_catalog()
-    assert catalog["catalog_version"] == "1.2.0"
+    assert catalog["catalog_version"] == "1.3.0"
     foods = nutrition.list_foods()
     assert len({food["food_id"] for food in foods}) == len(foods)
     assert {BAKLAVA, SARMA, RICE} <= {p["profile_id"] for food in foods for p in food["profiles"]}
@@ -158,7 +158,7 @@ def test_all_profiles_scale_without_changing_references():
                 tuple(reference[k] * 1.75 for k in KEYS)
             )
             assert nutrition.get_profile(profile_id)["nutrients"] == reference
-    assert len(checked) == 88
+    assert len(checked) == 89
 
 
 def test_future_profile_and_zero_nutrient(use_temp_catalog):
@@ -177,7 +177,7 @@ def test_source_and_profile_metadata():
     profile = nutrition.get_profile(BAKLAVA)
     for key in ("preparation", "match_scope", "limitations", "requires_user_confirmation"):
         assert result[key] == profile[key]
-    assert result["catalog_version"] == "1.2.0"
+    assert result["catalog_version"] == "1.3.0"
     assert result["food_name_tr"] == "Baklava"
     assert result["profile_name_tr"] == profile["name_tr"]
     source = result["source"]

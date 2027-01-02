@@ -46,7 +46,7 @@ def test_catalog_contract(client):
         "schema_version", "catalog_version", "reference_basis_g", "nutrient_definitions", "foods",
     }
     assert data["schema_version"] == "1.0.0"
-    assert data["catalog_version"] == "1.2.0"
+    assert data["catalog_version"] == "1.3.0"
     assert data["reference_basis_g"] == 100
     assert set(data["nutrient_definitions"]) == {*KEYS, "carbs_available_g"}
     linked_foods = [item for item in data["foods"] if item["model_class"] is not None]
@@ -59,7 +59,7 @@ def test_catalog_contract(client):
         profiles.extend(item["profiles"])
     assert PROFILE_IDS <= {profile["profile_id"] for profile in profiles}
     assert len(data["foods"]) == 91
-    assert len(profiles) == 88
+    assert len(profiles) == 89
     assert sum(item["model_class"] is None for item in data["foods"]) == 66
     foods = {item["food_id"]: item for item in data["foods"]}
     assert "Stuffed vine leaves" in foods["yaprak_sarma"]["aliases"]
@@ -121,6 +121,7 @@ def test_catalog_accepts_foods_without_classifier_links(client, monkeypatch, tmp
         ("siyah_cay", "92308000", (32, 0, 7.94, 0.02, 0)),
         ("siyah_cay", "92308020", (1, 0, 0.30, 0, 0)),
         ("cikolatali_puding", "13220220", (76, 3.48, 10.48, 2.16, 0.50)),
+        ("hamsi", "26101110", (210, 28.89, 0, 9.71, 0)),
     ],
 )
 @pytest.mark.parametrize("grams", [100, 175.5])
@@ -130,7 +131,7 @@ def test_new_catalog_profiles_use_fndds_reference(client, food_id, code, referen
     assert response.status_code == 200
     result = response.json()
     assert result["food_id"] == food_id
-    assert result["catalog_version"] == "1.2.0"
+    assert result["catalog_version"] == "1.3.0"
     assert result["source"]["source_record_id"] == code
     assert result["source"]["fdc_id"] is None
     assert result["reference_basis_g"] == 100
@@ -157,7 +158,7 @@ def test_calculation_examples(client, profile_id, grams, expected):
     assert data["profile_id"] == profile_id
     assert data["portion_g"] == grams
     assert data["reference_basis_g"] == 100
-    assert data["catalog_version"] == "1.2.0"
+    assert data["catalog_version"] == "1.3.0"
     assert tuple(data["nutrients"][key] for key in KEYS) == pytest.approx(expected)
     assert data["nutrients"]["carbs_available_g"] is None
     assert data["reference_nutrients"] == nutrition.get_profile(profile_id)["nutrients"]

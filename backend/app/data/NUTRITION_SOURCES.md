@@ -1,14 +1,18 @@
 # NutriAI yerel besin kataloğu
 
-`foods.v1.json`, şema sürümü **1.0.0** ve katalog sürümü **1.2.0** olan yerel referans kataloğudur. Katalog API'si (`GET /api/food/catalog`) ve porsiyon hesaplama servisi (`POST /api/food/nutrition/calculate`) bu dosyayı kullanır. 1.2.0, önceki 69 kaydı, kimlikleri ve kaynak değerlerini korur.
+`foods.v1.json`, şema sürümü **1.0.0** ve katalog sürümü **1.3.0** olan yerel referans kataloğudur. Katalog API'si (`GET /api/food/catalog`) ve porsiyon hesaplama servisi (`POST /api/food/nutrition/calculate`) bu dosyayı kullanır. 1.3.0, önceki 91 kaydı, 88 profilin kimliklerini ve kaynak değerlerini korur.
 
-Katalog **91 yemek, içecek ve tatlı kaydı ile 88 doğrulanmış profil** içerir. MobileNet'e bağlı 25 yemek ve bunların yedi profili korunur. Kalan 66 kaydın `model_class` değeri `null`. Öğün geçmişi, kaydedildiği andaki besin değerleri ve kaynak metaverisini kendi anlık görüntüsünden okur.
+Katalog **91 yemek, içecek ve tatlı kaydı ile 89 doğrulanmış profil** içerir. MobileNet'e bağlı 25 yemek ve bunların önceki yedi profili korunur; hamsi için ayrı bir konserve ürün varyantı eklenmiştir. Kalan 66 kaydın `model_class` değeri `null`. Öğün geçmişi, kaydedildiği andaki besin değerleri ve kaynak metaverisini kendi anlık görüntüsünden okur.
 
-**Profilsiz kalan 18 yemek** Aşure, Biber Dolması, Börek, Çiğ Köfte, Et Sote, Gözleme, Hamsi, Hünkâr Beğendi, İçli Köfte, İzmir Köfte, Karnıyarık, Kebap, Kısır, Lahmacun, Lokum, Mantı, Mücver ve Simit. Bu tarifler için doğrudan referans doğrulanmadığı için `profiles` boş ve `nutrition_available` değeri `false` kalır. Alternatif adlar manuel katalog aramasını destekler. Yemek ve profil seçimi açık onay gerektirir.
+**Profilsiz kalan 17 yemek** Aşure, Biber Dolması, Börek, Çiğ Köfte, Et Sote, Gözleme, Hünkâr Beğendi, İçli Köfte, İzmir Köfte, Karnıyarık, Kebap, Kısır, Lahmacun, Lokum, Mantı, Mücver ve Simit. Bu tarifler için uygun, yeniden dağıtımı doğrulanmış referans bulunmadığı için `profiles` boş ve `nutrition_available` değeri `false` kalır. Alternatif adlar manuel katalog aramasını destekler. Yemek ve profil seçimi açık onay gerektirir.
+
+### 1.3.0: konserve hamsi varyantı
+
+FNDDS kodu `26101110` için Foods and Beverages tablosundaki ad `Fish, anchovy`; Ingredients tablosundaki tek bileşen `Fish, anchovy, european, canned in oil, drained solids` kaydıdır. Nutrient Values tablosunda 100 g süzülmüş yenilebilir ürün için sırasıyla 210 kcal enerji, 28,89 g protein, 0 g toplam karbonhidrat, 9,71 g yağ ve 0 g lif bulunur; bu sıfırlar kaynak değerleridir. Kullanılabilir karbonhidrat `null` kalır. Bu belirli konserve ürüne ait referans hamsi tava, fırında veya taze hamsiye genellenmez. Ürün onayı gerekir; kaynakta sodyum içeriği yüksektir.
 
 ## Kaynak ve izlenebilirlik
 
-Kaynak **USDA Food and Nutrient Database for Dietary Studies (FNDDS) 2021–2023 At A Glance**, Ekim 2024 sürümüdür. FDC ID yalnızca 6.2.B’de doğrudan doğrulanan baklava ve pirinçli etsiz yaprak sarma için kaydedildi. Diğer 86 profilde alan `null`. Yeni profiller özgün FNDDS gıda kodunu ve resmî veri sürümü sayfasını taşır. USDA FoodData Central besin verileri CC0 1.0 kapsamında sunulur. USDA’nın önerdiği atıf katalogda saklanır. [USDA ARS FNDDS tabloları](https://www.ars.usda.gov/northeast-area/beltsville-md-bhnrc/beltsville-human-nutrition-research-center/food-surveys-research-group/docs/fndds-download-databases/) · [USDA FDC lisansı](https://fdc.nal.usda.gov/api-guide/)
+Kaynak **USDA Food and Nutrient Database for Dietary Studies (FNDDS) 2021–2023 At A Glance**, Ekim 2024 sürümüdür. FDC ID yalnızca 6.2.B’de doğrudan doğrulanan baklava ve pirinçli etsiz yaprak sarma için kaydedildi. Diğer 87 profilde alan `null`. Yeni profiller özgün FNDDS gıda kodunu ve resmî veri sürümü sayfasını taşır. USDA FoodData Central besin verileri CC0 1.0 kapsamında sunulur. USDA’nın önerdiği atıf katalogda saklanır. [USDA ARS FNDDS tabloları](https://www.ars.usda.gov/northeast-area/beltsville-md-bhnrc/beltsville-human-nutrition-research-center/food-surveys-research-group/docs/fndds-download-databases/) · [USDA FDC lisansı](https://fdc.nal.usda.gov/api-guide/)
 
 44 aday için yerel çalışma kitaplarının SHA-256 özetleri aşağıdaki değerlerle karşılaştırıldı. Foods and Beverages ve Nutrient Values tablolarındaki tekil satırlar, Ingredients bileşenleriyle sekiz haneli gıda kodu üzerinden birleştirildi. Özgün kaynak adı, tarif kapsamı ve beş besin değeri 11.3 aday tablosuyla yeniden karşılaştırıldı. Yeni profiller kaynak tarif kapsamını kaydeder. Örneğin Tabule ve Spanakopita ayrı yemeklerdir. Pepperonili pizza profili orta kalınlıkta restoran pizzası içindir. FNDDS kayıtları belirli bir Türk ev veya restoran tarifinin ölçümünü temsil etmez.
 
@@ -47,7 +51,7 @@ Referans ağırlık tüketime hazır ürünün **100 g yenilebilir kısmıdır**
 | `fat_g` | Total Fat (g) | g | 1004 |
 | `fiber_g` | Fiber, total dietary (g) | g | 1079 |
 
-Toplam karbonhidrat farktan hesaplanır ve diyet lifini içerir. Kullanılabilir karbonhidrat 88 profilde de `null`. Eksik bir değer sıfıra çevrilmez. Lif çıkarılarak kullanılabilir karbonhidrat türetilmez. Enerji doğrudan kaynak sütunundan alınır. [USDA karbonhidrat tanımı](https://fdc.nal.usda.gov/faq/) · [USDA besin kodları](https://www.ars.usda.gov/ARSUserFiles/80400530/pdf/fndds/2019_2020_FNDDS_Doc.pdf#page=43)
+Toplam karbonhidrat farktan hesaplanır ve diyet lifini içerir. Kullanılabilir karbonhidrat 89 profilde de `null`. Eksik bir değer sıfıra çevrilmez. Lif çıkarılarak kullanılabilir karbonhidrat türetilmez. Enerji doğrudan kaynak sütunundan alınır. [USDA karbonhidrat tanımı](https://fdc.nal.usda.gov/faq/) · [USDA besin kodları](https://www.ars.usda.gov/ARSUserFiles/80400530/pdf/fndds/2019_2020_FNDDS_Doc.pdf#page=43)
 
 | Profil | FNDDS kodu | Kapsam |
 |---|---|---|
