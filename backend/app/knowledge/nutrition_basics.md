@@ -1,6 +1,6 @@
 # NutriAI — Temel Beslenme Bilgi Bankası
 
-**Sürüm:** 0.3
+**Sürüm:** 0.4
 **Son kaynak kontrolü:** 24 Ekim 2026  
 **Kapsam:** Genel beslenme bilgileri
 
@@ -9,6 +9,7 @@
 - Sağlıklı beslenmenin temel ilkeleri yeterlilik, denge, ölçülülük ve çeşitliliktir.
 - Farklı besin gruplarından çeşitli yiyecekler tüketmek, vücudun ihtiyaç duyduğu farklı besin öğelerini karşılamaya yardımcı olur.
 - Beslenme ihtiyaçları yaşa, yaşam koşullarına, aktivite düzeyine ve bireysel gereksinimlere göre değişebilir.
+- Dengeli beslenme, vücudun ihtiyaç duyduğu enerji ve besin öğelerini çeşitli besinlerden uygun miktarlarda almayı amaçlar.
 
 **Kaynaklar:** DSÖ — Healthy Diet; T.C. Sağlık Bakanlığı — Sağlıklı Yemek Tabağım.
 
@@ -34,6 +35,9 @@
 ## 4. Meyve ve sebzeler
 
 - Farklı meyve ve sebzeler farklı vitamin, mineral ve lifler sağlayabilir.
+- Vitaminler, vücudun normal büyümesi ve hücrelerin çalışması için gerekli organik maddelerdir.
+- Mineraller, vücudun normal gelişimi ve işleyişi için gerekli inorganik elementlerdir.
+- Vitaminler ve mineraller farklı görevler üstlenir; örneğin bazı mineraller kemik yapısına katkıda bulunur.
 - Çeşitli meyve, sebze, tam tahıl, baklagil, kuruyemiş ve diğer besinleri içeren bir beslenme vitamin ve mineral alımına katkı sağlar.
 - Çeşitli meyve ve sebzeleri beslenmeye dahil etmek sağlıklı beslenmenin önemli bir parçasıdır.
 - Taze ürünlerin yanında uygun şekilde hazırlanmış dondurulmuş veya konserve ürünler de seçenek olabilir.
@@ -74,6 +78,41 @@ https://hsgm.saglik.gov.tr/depo/birimler/saglikli-beslenme-ve-hareketli-hayat-db
 
 **Kaynak 4 — ABD Ulusal Tıp Kütüphanesi, MedlinePlus**
 https://medlineplus.gov/dietaryfiber.html
+
+**Kaynak 5 — ABD Ulusal Tıp Kütüphanesi, MedlinePlus**
+https://medlineplus.gov/ency/article/002399.htm
+https://medlineplus.gov/healthdefinitions/mineralsdefinitions.html
+https://medlineplus.gov/ency/article/002471.htm
+
+**Kaynak 6 — ABD Gıda ve İlaç Dairesi, FDA**
+https://www.fda.gov/food/nutrition-facts-label/how-understand-and-use-nutrition-facts-label
+
+## 8. Su
+
+- Su, vücut sıvılarının temel bir bileşenidir.
+- Su, hücre ve organların normal çalışmasına yardımcı olur.
+- İçme suyu, içecekler ve su içeren yiyecekler su kaynaklarıdır.
+- Su ve besin öğeleri vücutta farklı görevler üstlenir.
+
+**Kaynak:** MedlinePlus — Water in diet.
+
+## 9. Besin etiketleri
+
+- Besin etiketi, ambalajlı bir ürünün enerji ve besin öğeleri hakkında bilgi sunar.
+- Besin etiketindeki değerleri değerlendirirken önce belirtilen porsiyon veya referans miktarına bakılmalıdır.
+- Besin etiketleri, ürünlerin enerji ve besin öğesi içeriklerini karşılaştırmaya yardımcı olabilir.
+- Etikette belirtilen miktar ile tüketilen miktar farklıysa alınan besin değerleri de değişir.
+
+**Kaynak:** FDA — How to Understand and Use the Nutrition Facts Label.
+
+## 10. Porsiyon
+
+- Porsiyon, tüketilen veya referans olarak belirtilen yiyecek ya da içecek miktarıdır.
+- Etiketteki porsiyon miktarı, tüketilmesi gereken kişisel miktar önerisi değildir.
+- Etiketteki porsiyon ile tüketilen miktar farklıysa enerji ve besin öğeleri tüketilen miktara göre değişir.
+- Porsiyon miktarı ve ambalajın tamamı aynı miktarı ifade etmeyebilir.
+
+**Kaynak:** FDA — How to Understand and Use the Nutrition Facts Label.
 
 ---
 

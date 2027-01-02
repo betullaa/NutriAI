@@ -32,11 +32,14 @@ _TOPICS = {
     4: r"\b(?:meyve|sebze|vitamin|mineral|dondurulmus|konserve)\w*",
     5: r"\b(?:yag|zeytinyag|kuruyemis|doymamis)\w*",
     6: r"\b(?:hizli kilo|kati diyet|kesin gramaj|fotograf)\w*",
+    8: r"\bsu(?:yun|yu|ya|dan|da|yla|lar)?\b",
+    9: r"\b(?:besin|beslenme|gida) etiket\w*|\b(?:ambalaj|paket) etiket\w*",
+    10: r"\bporsiyon\w*",
 }
 _FOLLOW_UP = re.compile(
     r"^\s*(?:(?:peki|o halde)\s+)?"
     r"(?:bunlar\w*|bunu|bu konuda|biraz ac|ornek\w*|"
-    r"daha fazla|daha kisa|neden|hangi|hangileri|baska ornek)\b"
+    r"daha fazla|daha kisa|neden|nasil|hangi|hangileri|baska ornek)\b"
 )
 
 
@@ -62,6 +65,8 @@ def select_nutrition_knowledge(message: str, history: list, knowledge: str) -> s
     sections = re.split(r"(?m)^## (\d+)\.\s*", knowledge)
     by_number = {int(n): text.strip() for n, text in zip(sections[1::2], sections[2::2])}
     question = _question_text(message)
+    if re.search(r"\b(?:ne kadar|kac)\s+su\b", question):
+        return ""
     topics = [n for n, pattern in _TOPICS.items() if re.search(pattern, question)]
     if not topics and _FOLLOW_UP.search(question):
         # Earlier assistant text is not evidence or a source of retrieval terms.
@@ -79,11 +84,22 @@ def select_nutrition_knowledge(message: str, history: list, knowledge: str) -> s
     )
 
 
-_NUTRIENTS = ("protein", "karbonhidrat", "lif", "vitamin", "mineral", "yag")
+_TERM_PATTERNS = {
+    "protein": r"\bprotein\w*",
+    "karbonhidrat": r"\bkarbonhidrat\w*",
+    "lif": r"\blif\w*",
+    "vitamin": r"\bvitamin\w*",
+    "mineral": r"\bmineral\w*",
+    "yag": r"\byag\w*",
+    "su": r"\bsu(?:yun|yu|ya|dan|da|yla|lar)?\b",
+    "dengeli": r"\b(?:dengeli|saglikli) beslen\w*",
+    "etiket": r"\b(?:besin|beslenme|gida|ambalaj|paket) etiket\w*",
+    "porsiyon": r"\bporsiyon\w*",
+}
 
 _INTENT_PATTERNS = {
     "definition": r"\b(?:nedir|ne demek|ne anlama|tanim\w*)\b",
-    "function": r"\b(?:gorev\w*|islev\w*|fonksiyon\w*|ne ise yarar|ne yapar|neden onemli|rol\w*)",
+    "function": r"\b(?:gorev\w*|islev\w*|fonksiyon\w*|ne ise yarar|ne yapar|neden onemli|rol\w*|nasil okun\w*|nasil yorumlan\w*)",
     "sources": r"\b(?:hangi besin\w*|hangi yiyecek\w*|hangi gida\w*|nerede bulun\w*|nelerde bulun\w*|kaynak\w*|ornek\w*|besinlerde bulun\w*)",
     "comparison": r"\b(?:fark\w*|karsilastir\w*|arasindaki fark\w*)",
 }
@@ -111,10 +127,40 @@ _EVIDENCE = {
         "sources": [r"^zeytinyagi, bazi kuruyemisler"],
     },
     "vitamin": {
+        "definition": [r"^vitaminler, vucudun normal"],
+        "function": [r"^vitaminler, vucudun normal"],
         "sources": [r"^cesitli meyve, sebze, tam tahil"],
     },
     "mineral": {
+        "definition": [r"^mineraller, vucudun normal"],
+        "function": [r"^vitaminler ve mineraller farkli"],
         "sources": [r"^cesitli meyve, sebze, tam tahil"],
+    },
+    "su": {
+        "definition": [r"^su, vucut sivilarinin"],
+        "function": [r"^su, hucre ve organlarin"],
+        "sources": [r"^icme suyu, icecekler"],
+    },
+    "dengeli": {
+        "definition": [r"^dengeli beslenme, vucudun"],
+        "function": [r"^farkli besin gruplarindan"],
+        "sources": [r"^farkli besin gruplarindan"],
+    },
+    "etiket": {
+        "definition": [
+            r"^besin etiketi, ambalajli",
+            r"^besin etiketindeki degerleri",
+        ],
+        "function": [r"^besin etiketindeki degerleri"],
+        "comparison": [r"^besin etiketleri, urunlerin"],
+    },
+    "porsiyon": {
+        "definition": [
+            r"^porsiyon, tuketilen",
+            r"^etiketteki porsiyon miktari, tuketilmesi gereken",
+        ],
+        "function": [r"^etiketteki porsiyon ile tuketilen"],
+        "comparison": [r"^porsiyon miktari ve ambalajin"],
     },
 }
 
@@ -122,11 +168,17 @@ _EVIDENCE = {
 def render_intent_answer(message: str, knowledge: str, history: list) -> str | None:
     question = _question_text(message)
     intents = [intent for intent, pattern in _INTENT_PATTERNS.items() if re.search(pattern, question)]
+    nutrients = _requested_nutrients(message, history)
     if "comparison" in intents:
         intents.remove("comparison")
+        if "vitamin" in nutrients and "mineral" in nutrients:
+            intents = ["definition"]
+        elif re.search(_TERM_PATTERNS["etiket"], question) or re.search(_TERM_PATTERNS["porsiyon"], question):
+            intents = ["comparison"]
+        else:
+            intents = [intent for intent in intents if intent != "definition"]
         if not intents:
             intents.append("function")
-    nutrients = _requested_nutrients(message, history)
     if not intents or not nutrients:
         return None
     statements = [line[2:] for line in knowledge.splitlines() if line.startswith("- ")]
@@ -150,13 +202,13 @@ def render_intent_answer(message: str, knowledge: str, history: list) -> str | N
 
 def _requested_nutrients(message: str, history: list) -> list[str]:
     question = _question_text(message)
-    found = [name for name in _NUTRIENTS if re.search(r"\b" + name + r"\w*", question)]
+    found = [name for name, pattern in _TERM_PATTERNS.items() if re.search(pattern, question)]
     if not found and _FOLLOW_UP.search(question):
         for item in reversed(history[-10:]):
             content = item.get("content", item.get("message"))
             if item.get("role") == "user" and isinstance(content, str):
                 prior = _question_text(content)
-                found = [name for name in _NUTRIENTS if re.search(r"\b" + name + r"\w*", prior)]
+                found = [name for name, pattern in _TERM_PATTERNS.items() if re.search(pattern, prior)]
                 if found or not _FOLLOW_UP.search(prior):
                     break
     return found

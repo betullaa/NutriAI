@@ -161,6 +161,21 @@ def test_invalid_language_followup_uses_complete_retrieved_evidence(monkeypatch)
     assert "yanıt oluşturamadım" not in reply
 
 
+@pytest.mark.parametrize(("message", "expected"), [
+    ("Su nedir?", "vücut sıvılarının"),
+    ("Besin etiketi nasıl okunur?", "referans miktarına"),
+    ("Porsiyon ve ambalaj arasındaki fark nedir?", "aynı miktarı ifade etmeyebilir"),
+    ("Vitamin nedir?", "organik maddelerdir"),
+])
+def test_expanded_general_questions_use_supported_answer(monkeypatch, message, expected):
+    _install_mock_ollama_chat(monkeypatch, lambda _: httpx.Response(
+        200, json={"message": {"content": "Kaynak dışı bilgi."}},
+    ))
+    reply = asyncio.run(get_chat_response(message, []))
+    assert expected in reply
+    assert "Kaynak dışı bilgi" not in reply
+
+
 def test_catalog_follow_up_selects_variant_then_uses_gram_amount():
     asked = {"role": "user", "content": "Latte besin değerleri nedir?"}
     chosen = {"role": "user", "content": "profil 2"}
@@ -279,7 +294,7 @@ def test_chat_send_success_minimal(monkeypatch):
         assert str(request.url) == OLLAMA_URL
         return httpx.Response(
             200,
-            json={"message": {"content": "Sağlıklı beslenmenin temel ilkeleri yeterlilik, denge, ölçülülük ve çeşitliliktir."}},
+            json={"message": {"content": "Dengeli beslenme, vücudun ihtiyaç duyduğu enerji ve besin öğelerini çeşitli besinlerden uygun miktarlarda almayı amaçlar."}},
         )
 
     _install_mock_ollama_chat(monkeypatch, handler)
@@ -290,7 +305,7 @@ def test_chat_send_success_minimal(monkeypatch):
     assert response.status_code == 200
     data = response.json()
     assert ollama_calls == 1
-    assert data == {"reply": "Sağlıklı beslenmenin temel ilkeleri yeterlilik, denge, ölçülülük ve çeşitliliktir."}
+    assert data == {"reply": "Dengeli beslenme, vücudun ihtiyaç duyduğu enerji ve besin öğelerini çeşitli besinlerden uygun miktarlarda almayı amaçlar."}
 
 
 def test_chat_send_success_with_history(monkeypatch):

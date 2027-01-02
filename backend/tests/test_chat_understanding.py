@@ -99,3 +99,37 @@ def test_followup_keeps_all_nutrients_with_new_sources_intent():
     assert answer is not None
     assert "protein" in answer.lower() and "karbonhidrat" in answer.lower()
     assert "Yumurta" in answer and "baklagiller" in answer
+
+
+@pytest.mark.parametrize(("question", "phrases"), [
+    ("Vitamin nedir?", ["organik maddelerdir"]),
+    ("Minerallerin görevleri nelerdir?", ["kemik"]),
+    ("Vitaminler ile mineraller arasındaki fark nedir?", ["organik", "inorganik"]),
+    ("Vitamin ve mineraller hangi besinlerde bulunur?", ["meyve", "baklagil"]),
+    ("Su nedir?", ["vücut sıvılarının"]),
+    ("Suyun görevi nedir?", ["hücre ve organların"]),
+    ("Su hangi besinlerde bulunur?", ["İçme suyu", "yiyecekler"]),
+    ("Dengeli beslenme nedir?", ["çeşitli besinlerden"]),
+    ("Dengeli beslenme ne işe yarar?", ["besin öğelerini"]),
+    ("Besin etiketi nedir?", ["ambalajlı"]),
+    ("Besin etiketinde porsiyon miktarı ne anlama gelir?", ["referans miktarına", "kişisel miktar önerisi değildir"]),
+    ("Besin etiketi nasıl okunur?", ["referans miktarına"]),
+    ("Besin etiketleri nasıl karşılaştırılır?", ["karşılaştırmaya"]),
+    ("Porsiyon nedir?", ["yiyecek ya da içecek miktarıdır"]),
+    ("Porsiyon ve ambalaj arasındaki fark nedir?", ["aynı miktarı ifade etmeyebilir"]),
+])
+def test_expanded_topics_answer_from_knowledge(question, phrases):
+    knowledge = select_nutrition_knowledge(question, [], load_nutrition_knowledge())
+    answer = render_intent_answer(question, knowledge, [])
+    assert answer is not None
+    for phrase in phrases:
+        assert phrase in answer
+
+
+def test_su_does_not_match_sut_and_followup_uses_label_topic():
+    knowledge = load_nutrition_knowledge()
+    assert "Bölüm 8." not in select_nutrition_knowledge("Süt ürünleri nedir?", [], knowledge)
+    history = [{"role": "user", "content": "Besin etiketi nedir?"}]
+    selected = select_nutrition_knowledge("Peki nasıl okunur?", history, knowledge)
+    assert "Bölüm 9." in selected
+    assert "referans miktarına" in render_intent_answer("Peki nasıl okunur?", selected, history)
