@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:nutri_ai/app/chat_limits.dart';
 import 'package:nutri_ai/app/theme.dart';
 import 'package:nutri_ai/main.dart';
 import 'package:nutri_ai/screens/assistant_chat_screen.dart';
@@ -37,6 +38,75 @@ http.Response _reply(String text) =>
     http.Response.bytes(utf8.encode(jsonEncode({'reply': text})), 200);
 
 void main() {
+  test('sohbet gövdesi Unicode karakter ve UTF-8 bayt sınırlarını korur', () {
+    final body = encodeChatRequest('Peki lif?', [
+      for (var index = 0; index < 12; index++)
+        {
+          'role': index.isEven ? 'user' : 'assistant',
+          'content': '$index${'🙂' * 2000}',
+        },
+    ]);
+    final decoded = jsonDecode(body) as Map<String, dynamic>;
+    final history = decoded['history'] as List<dynamic>;
+    expect(utf8.encode(body).length, lessThanOrEqualTo(chatBodyMaxBytes));
+    expect(decoded['message'], 'Peki lif?');
+    expect(history.length, lessThan(chatHistoryMax));
+    expect(history.first['role'], 'user');
+    final last = history.last['content'] as String;
+    expect(last, startsWith('11🙂'));
+    expect(last.runes.length, chatHistoryContentMax);
+  });
+
+  testWidgets('gönderim son beş turu sırayla taşır', (tester) async {
+    final requests = <Map<String, dynamic>>[];
+    await http.runWithClient(
+      () async {
+        await _open(tester);
+        for (var index = 0; index < 7; index++) {
+          await tester.enterText(_composer, 'Soru $index');
+          await tester.pump();
+          await tester.tap(_send);
+          await tester.pumpAndSettle();
+        }
+        expect(requests.last['message'], 'Soru 6');
+        expect(requests.last['history'], [
+          for (var index = 1; index <= 5; index++) ...[
+            {'role': 'user', 'content': 'Soru $index'},
+            {'role': 'assistant', 'content': 'Yanıt $index'},
+          ],
+        ]);
+      },
+      () => MockClient((request) async {
+        requests.add(
+          jsonDecode(utf8.decode(request.bodyBytes)) as Map<String, dynamic>,
+        );
+        return _reply('Yanıt ${requests.length - 1}');
+      }),
+    );
+  });
+
+  testWidgets('bozuk sunucu yanıtı yeni taslağın üzerine yazmaz', (
+    tester,
+  ) async {
+    final pending = Completer<http.Response>();
+    await http.runWithClient(() async {
+      await _open(tester);
+      await tester.enterText(_composer, 'İlk soru');
+      await tester.pump();
+      await tester.tap(_send);
+      await tester.pump();
+      await tester.enterText(_composer, 'Yeni taslak');
+      pending.complete(http.Response('{', 200));
+      await tester.pumpAndSettle();
+      expect(find.text('Yeni taslak'), findsOneWidget);
+      expect(find.text('İlk soru'), findsNothing);
+      expect(
+        find.textContaining('geçerli bir yanıt alınamadı'),
+        findsOneWidget,
+      );
+    }, () => MockClient((_) => pending.future));
+  });
+
   testWidgets('güvenli yanıt normal mesajdır ve takip isteğine geçmiş eklenir', (
     tester,
   ) async {

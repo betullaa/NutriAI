@@ -2,6 +2,8 @@ from typing import Generic, Literal, Optional, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.chat_limits import CHAT_HISTORY_CONTENT_MAX, CHAT_HISTORY_MAX, CHAT_MESSAGE_MAX
+
 
 class TopPrediction(BaseModel):
     """Modelin en olası gördüğü sınıf tahmini ve ham güven skoru."""
@@ -109,14 +111,14 @@ class ChatMessage(BaseModel):
     role: Literal["user", "assistant"] = Field(
         description="Mesaj sahibi: 'user' veya 'assistant'."
     )
-    content: str
+    content: str = Field(max_length=CHAT_HISTORY_CONTENT_MAX)
 
 
 class ChatRequest(BaseModel):
     """Sohbet isteği."""
 
-    message: str
-    history: list[ChatMessage] = Field(default_factory=list)
+    message: str = Field(max_length=CHAT_MESSAGE_MAX)
+    history: list[ChatMessage] = Field(default_factory=list, max_length=CHAT_HISTORY_MAX)
 
 
 class ChatResponse(BaseModel):

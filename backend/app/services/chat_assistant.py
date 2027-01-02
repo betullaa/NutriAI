@@ -1,6 +1,12 @@
+import asyncio
 
 import httpx
 
+from app.chat_limits import (
+    CHAT_HISTORY_MAX,
+    CHAT_MODEL_ATTEMPT_SECONDS,
+    CHAT_MODEL_BUDGET_SECONDS,
+)
 from app.services.chat_nutrition import get_catalog_answer
 from app.services.chat_safety import (
     SAFE_BOUNDARY_REPLY,
@@ -47,7 +53,7 @@ Kurallar:
 
 
 async def get_chat_response(message: str, history: list) -> str:
-
+    history = history[-CHAT_HISTORY_MAX:]
     blocked, health_context = assess_chat_request(message, history)
     if blocked:
         return SAFE_BOUNDARY_REPLY
@@ -67,7 +73,7 @@ async def get_chat_response(message: str, history: list) -> str:
             message, history, load_nutrition_knowledge(),
         )
     except (OSError, UnicodeError):
-        return INSUFFICIENT_KNOWLEDGE_REPLY
+        return "Yerel beslenme bilgi bankasına şu anda erişilemiyor. Lütfen daha sonra tekrar dene."
     if verified_answer is not None:
         return verified_answer
     if not knowledge:
@@ -94,7 +100,7 @@ async def get_chat_response(message: str, history: list) -> str:
     ]
 
     # 3. Önceki sohbet geçmişini ekle.
-    for item in history[-10:]:
+    for item in history:
         role = item.get("role")
         content = item.get("content", item.get("message"))
 
@@ -111,9 +117,13 @@ async def get_chat_response(message: str, history: list) -> str:
 
     # 4. Diğer sorular için Ollama'yı kullan.
     try:
-        async with httpx.AsyncClient(timeout=120.0) as client:
+        async with (
+            asyncio.timeout(CHAT_MODEL_BUDGET_SECONDS),
+            httpx.AsyncClient(timeout=CHAT_MODEL_ATTEMPT_SECONDS) as client,
+        ):
             unsupported = False
             saw_unsupported = False
+            malformed = False
             for attempt in range(2):
 
                 request_messages = [
@@ -150,8 +160,15 @@ async def get_chat_response(message: str, history: list) -> str:
 
                 response.raise_for_status()
 
-                data = response.json()
-                reply = data.get("message", {}).get("content", "")
+                try:
+                    data = response.json()
+                except ValueError:
+                    data = None
+                envelope = data.get("message") if isinstance(data, dict) else None
+                reply = envelope.get("content") if isinstance(envelope, dict) else None
+                malformed = not isinstance(reply, str)
+                if malformed:
+                    continue
 
                 if isinstance(reply, str) and has_high_risk_advice(reply):
                     return SAFE_BOUNDARY_REPLY
@@ -172,11 +189,15 @@ async def get_chat_response(message: str, history: list) -> str:
                         "Bilgi bankasındaki ilgili genel bilgi şöyle. " + summary
                     )
                 return INSUFFICIENT_KNOWLEDGE_REPLY
+            if malformed:
+                return "Yapay zekâ servisinden geçerli yanıt alınamadı. Lütfen tekrar dene."
             return (
                 "Şu anda düzgün bir Türkçe yanıt oluşturamadım. "
                 "Lütfen biraz sonra tekrar dene."
             )
 
+    except (TimeoutError, httpx.TimeoutException):
+        return "Yapay zekâ servisi zamanında yanıt vermedi. Lütfen tekrar dene."
     except httpx.HTTPError:
         return (
             "Yapay zekâ servisine bağlanılamadı. "

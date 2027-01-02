@@ -475,3 +475,72 @@ def test_chat_assistant_connection_error_returns_safe_message(monkeypatch):
         "Yapay zekâ servisine bağlanılamadı. "
         "Lütfen Ollama'nın çalıştığını kontrol et."
     )
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"message": "ş" * 1001},
+        {"message": "Selam", "history": [{"role": "user", "content": "Lif"}] * 11},
+        {"message": "Selam", "history": [{"role": "user", "content": "ş" * 2001}]},
+    ],
+)
+def test_chat_rejects_oversized_fields_without_echo(payload):
+    with TestClient(app) as client:
+        response = client.post("/api/chat/send", json=payload)
+    assert response.status_code == 422
+    assert all("input" not in item for item in response.json()["detail"])
+
+
+def test_chat_rejects_oversized_stream_before_parsing():
+    def body():
+        yield b'{"message":"Selam","padding":"'
+        for _ in range(17):
+            yield b"x" * 4096
+        yield b'"}'
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/chat/send",
+            content=body(),
+            headers={"Content-Type": "application/json"},
+        )
+    assert response.status_code == 413
+
+
+def test_chat_retries_malformed_ollama_json_and_handles_invalid_envelope(monkeypatch):
+    responses = iter([
+        httpx.Response(200, content=b"{broken"),
+        httpx.Response(200, json={"message": ["invalid"]}),
+    ])
+    _install_mock_ollama_chat(monkeypatch, lambda request: next(responses))
+    reply = asyncio.run(get_chat_response("Lifli besinler nelerdir?", []))
+    assert "geçerli yanıt alınamadı" in reply
+    assert next(responses, None) is None
+
+
+def test_chat_timeout_bounds_both_attempts(monkeypatch):
+    calls = 0
+
+    async def handler(request):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return httpx.Response(200, json={})
+        await asyncio.Event().wait()
+
+    _install_mock_ollama_chat(monkeypatch, handler)
+    monkeypatch.setattr(chat_assistant_module, "CHAT_MODEL_BUDGET_SECONDS", 0.05)
+    reply = asyncio.run(get_chat_response("Lifli besinler nelerdir?", []))
+    assert calls == 2
+    assert "zamanında yanıt vermedi" in reply
+
+
+def test_chat_unavailable_knowledge_does_not_call_ollama(monkeypatch):
+    def unavailable():
+        raise OSError("özel dosya yolu")
+
+    monkeypatch.setattr(chat_assistant_module, "load_nutrition_knowledge", unavailable)
+    reply = asyncio.run(get_chat_response("Lifli besinler nelerdir?", []))
+    assert "bilgi bankasına şu anda erişilemiyor" in reply
+    assert "özel dosya yolu" not in reply

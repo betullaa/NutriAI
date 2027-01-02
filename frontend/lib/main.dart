@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
+import 'app/chat_limits.dart';
 import 'app/local_day.dart';
 import 'app/nutrition_display.dart';
 import 'app/theme.dart';
@@ -1585,12 +1586,16 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
 
   Future<void> _sendChatMessage() async {
     final message = _chatController.text.trim();
-    if (message.isEmpty || _isSendingChat || message.length > 1000) return;
+    if (message.isEmpty || _isSendingChat) return;
+    if (message.runes.length > chatMessageMax) {
+      setState(
+        () => _chatError = 'Mesaj en fazla $chatMessageMax karakter olabilir.',
+      );
+      return;
+    }
 
     // Geçmişi yeni mesajı eklemeden al; API yeni mesajı kendisi ekler.
-    final history = _chatMessages
-        .map((item) => {'role': item['role']!, 'content': item['content']!})
-        .toList();
+    final body = encodeChatRequest(message, _chatMessages);
 
     setState(() {
       _chatMessages.add({'role': 'user', 'content': message});
@@ -1605,18 +1610,20 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
           .post(
             Uri.parse(_chatApiUrl),
             headers: {'Content-Type': 'application/json; charset=utf-8'},
-            body: jsonEncode({'message': message, 'history': history}),
+            body: body,
           )
-          .timeout(const Duration(seconds: 120));
+          .timeout(chatRequestTimeout);
 
-      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
       if (response.statusCode != 200) {
         throw Exception('Sunucu HTTP ${response.statusCode}');
       }
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
       if (decoded is! Map<String, dynamic> ||
           decoded['reply'] is! String ||
           (decoded['reply'] as String).trim().isEmpty) {
-        throw const FormatException('Sohbet sunucusundan geçerli yanıt gelmedi.');
+        throw const FormatException(
+          'Sohbet sunucusundan geçerli yanıt gelmedi.',
+        );
       }
 
       if (!mounted) return;
@@ -1627,7 +1634,7 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
         });
       });
       _scrollChatToBottom();
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       setState(() {
         // Başarısız istek sohbet geçmişine dahil edilmesin.
@@ -1636,9 +1643,18 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
             _chatMessages.last['content'] == message) {
           _chatMessages.removeLast();
         }
-        _chatController.text = message;
-        _chatError = 'Mesaj gönderilemedi. FastAPI ve Ollama açık mı? '
-            'Bağlantını kontrol edip yeniden dene.';
+        if (_chatController.text.isEmpty) _chatController.text = message;
+        _chatError = switch (error) {
+          TimeoutException() =>
+            'Mesaj gönderilemedi. Yanıt süresi doldu. '
+                'Lütfen yeniden dene.',
+          FormatException() =>
+            'Mesaj gönderilemedi. Sunucudan geçerli bir '
+                'yanıt alınamadı. Lütfen yeniden dene.',
+          _ =>
+            'Mesaj gönderilemedi. FastAPI ve Ollama açık mı? '
+                'Bağlantını kontrol edip yeniden dene.',
+        };
       });
       _scrollChatToBottom();
     } finally {

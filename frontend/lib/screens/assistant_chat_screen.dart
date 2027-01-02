@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app/chat_limits.dart';
 import '../app/theme.dart';
 import '../widgets/design_components.dart';
 import 'home_overview.dart';
@@ -249,7 +250,7 @@ class AssistantChatScreen extends StatelessWidget {
                 controller: controller,
                 minLines: 1,
                 maxLines: compact ? 2 : 4,
-                maxLength: 1000,
+                maxLength: chatMessageMax,
                 textCapitalization: TextCapitalization.sentences,
                 textInputAction: TextInputAction.send,
                 onSubmitted: (_) => onSend(),
