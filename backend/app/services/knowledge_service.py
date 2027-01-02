@@ -36,14 +36,32 @@ _TOPICS = {
 _FOLLOW_UP = re.compile(
     r"^\s*(?:(?:peki|o halde)\s+)?"
     r"(?:bunlar\w*|bunu|bu konuda|biraz ac|ornek\w*|"
-    r"daha fazla|daha kisa|neden|hangileri|baska ornek)\b"
+    r"daha fazla|daha kisa|neden|hangi|hangileri|baska ornek)\b"
 )
+
+
+_COMMON_TYPOS = {
+    "protien": "protein",
+    "proteın": "protein",
+    "karbonhidart": "karbonhidrat",
+    "karbonhitrat": "karbonhidrat",
+    "vitamn": "vitamin",
+}
+
+
+def _question_text(text: str) -> str:
+    normalized = normalize_chat_text(text)
+    return re.sub(
+        r"\b\w+\b",
+        lambda match: _COMMON_TYPOS.get(match.group(), match.group()),
+        normalized,
+    )
 
 
 def select_nutrition_knowledge(message: str, history: list, knowledge: str) -> str:
     sections = re.split(r"(?m)^## (\d+)\.\s*", knowledge)
     by_number = {int(n): text.strip() for n, text in zip(sections[1::2], sections[2::2])}
-    question = normalize_chat_text(message)
+    question = _question_text(message)
     topics = [n for n, pattern in _TOPICS.items() if re.search(pattern, question)]
     if not topics and _FOLLOW_UP.search(question):
         # Earlier assistant text is not evidence or a source of retrieval terms.
@@ -51,7 +69,7 @@ def select_nutrition_knowledge(message: str, history: list, knowledge: str) -> s
             content = item.get("content", item.get("message"))
             if item.get("role") != "user" or not isinstance(content, str):
                 continue
-            prior = normalize_chat_text(content)
+            prior = _question_text(content)
             topics = [n for n, pattern in _TOPICS.items() if re.search(pattern, prior)]
             if topics or not _FOLLOW_UP.search(prior):
                 break
@@ -61,7 +79,24 @@ def select_nutrition_knowledge(message: str, history: list, knowledge: str) -> s
     )
 
 
-def render_supported_statements(reply: str, knowledge: str) -> str | None:
+_NUTRIENTS = ("protein", "karbonhidrat", "lif", "vitamin", "mineral", "yag")
+
+
+def _requested_nutrients(message: str, history: list) -> list[str]:
+    question = _question_text(message)
+    found = [name for name in _NUTRIENTS if re.search(r"\b" + name + r"\w*", question)]
+    if not found and _FOLLOW_UP.search(question):
+        for item in reversed(history[-10:]):
+            content = item.get("content", item.get("message"))
+            if item.get("role") == "user" and isinstance(content, str):
+                prior = _question_text(content)
+                found = [name for name in _NUTRIENTS if re.search(r"\b" + name + r"\w*", prior)]
+                if found or not _FOLLOW_UP.search(prior):
+                    break
+    return found
+
+
+def render_supported_statements(reply: str, knowledge: str, message: str = "", history: list | None = None) -> str | None:
     """Return only canonical statements from the selected evidence."""
     def key(text: str) -> str:
         return normalize_chat_text(text).rstrip(".!?")
@@ -77,23 +112,57 @@ def render_supported_statements(reply: str, knowledge: str) -> str | None:
     ))
     if not requested or any(item not in available for item in requested):
         return None
+    nutrients = _requested_nutrients(message, history or [])
+    if nutrients and (
+        any(not any(re.search(r"\b" + name + r"\w*", item) for name in nutrients) for item in requested)
+        or any(not any(re.search(r"\b" + name + r"\w*", item) for item in requested) for name in nutrients)
+    ):
+        return None
     return " ".join(available[item] for item in requested)
 
 
-def render_knowledge_fallback(message: str, knowledge: str) -> str:
+def render_knowledge_fallback(message: str, knowledge: str, history: list | None = None) -> str:
     statements = [line[2:] for line in knowledge.splitlines() if line.startswith("- ")]
-    question = normalize_chat_text(message)
+    question = _question_text(message)
     words = set(re.findall(r"\b\w{3,}\b", question))
     asks_examples = bool(re.search(r"\b(?:ornek|hangi|nelerdir|kaynak)\w*", question))
     asks_function = bool(re.search(r"neden onemli|ne ise yarar|islevi|gorevi", question))
 
-    def rank(line: str, intent: str) -> tuple[bool, int]:
+    def rank(line: str, intent: str) -> tuple[int, bool]:
         key = normalize_chat_text(line)
-        return bool(re.search(intent, key)), len(words.intersection(key.split()))
+        overlap = sum(1 for word in words if re.search(r"\b" + re.escape(word) + r"\w*", key))
+        return overlap, bool(re.search(intent, key))
 
     examples = r"\barasinda\w*|\b(?:lif iceren besin|kaynaklari olabilir|bulunur)\w*"
     function = r"\b(?:fonksiyon\w*|onarim\w*|yapimi|desteklenme\w*)\b"
     primary = function if asks_function else examples if asks_examples else r"(?!)"
+    nutrients = _requested_nutrients(message, history or [])
+    if nutrients:
+        chosen = []
+        for nutrient in nutrients:
+            relevant = [
+                line for line in statements
+                if re.search(r"\b" + nutrient + r"\w*", normalize_chat_text(line))
+            ]
+            if not relevant:
+                continue
+            intents = [function, examples] if asks_function and asks_examples else [primary]
+            for intent in intents:
+                candidate = max(relevant, key=lambda line: (bool(re.search(intent, normalize_chat_text(line))), rank(line, intent)))
+                if candidate not in chosen:
+                    chosen.append(candidate)
+        return " ".join(chosen)
+    sections = re.split(r"(?m)^Bölüm \d+\.\s*", knowledge)
+    topic_statements = [
+        [line[2:] for line in section.splitlines() if line.startswith("- ")]
+        for section in sections
+    ]
+    topic_statements = [lines for lines in topic_statements if lines]
+    if len(topic_statements) > 1:
+        return " ".join(
+            max(lines, key=lambda line: rank(line, primary))
+            for lines in topic_statements
+        )
     ranked = sorted(statements, key=lambda line: rank(line, primary), reverse=True)
     if ranked and asks_function and asks_examples:
         alternate = next(

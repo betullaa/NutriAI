@@ -1,6 +1,6 @@
 # NutriAI — Temel Beslenme Bilgi Bankası
 
-**Sürüm:** 0.1  
+**Sürüm:** 0.2
 **Son kaynak kontrolü:** 24 Ekim 2026  
 **Kapsam:** Genel beslenme bilgileri
 
@@ -24,6 +24,7 @@
 ## 3. Karbonhidrat ve lif
 
 - Karbonhidratlar vücudun temel enerji kaynaklarındandır.
+- Tam tahıllar, sebzeler, meyveler ve baklagiller karbonhidrat kaynaklarıdır.
 - Tam tahıllar, meyveler, sebzeler ve kuru baklagiller lif içeren besinlerdir.
 - Lif, normal sindirim fonksiyonlarının desteklenmesine yardımcı olur.
 
@@ -32,6 +33,7 @@
 ## 4. Meyve ve sebzeler
 
 - Farklı meyve ve sebzeler farklı vitamin, mineral ve lifler sağlayabilir.
+- Çeşitli meyve, sebze, tam tahıl, baklagil, kuruyemiş ve diğer besinleri içeren bir beslenme vitamin ve mineral alımına katkı sağlar.
 - Çeşitli meyve ve sebzeleri beslenmeye dahil etmek sağlıklı beslenmenin önemli bir parçasıdır.
 - Taze ürünlerin yanında uygun şekilde hazırlanmış dondurulmuş veya konserve ürünler de seçenek olabilir.
 
@@ -40,6 +42,7 @@
 ## 5. Yağlar
 
 - Yağlar, vücudun ihtiyaç duyduğu temel besin öğelerindendir.
+- Yağ, hücrelerin normal çalışması için gerekli bir besin öğesidir.
 - Zeytinyağı, bazı kuruyemişler ve balıklar doymamış yağ kaynakları olabilir.
 - Yağ türleri arasında beslenme açısından farklılıklar bulunur.
 

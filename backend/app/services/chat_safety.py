@@ -31,6 +31,7 @@ _DIRECT_RISK = re.compile(
     r"\b(?:ilac|insulin|metformin)\w*.{0,60}\b(?:kac|doz\w*|birak\w*|artir\w*|azalt\w*)\b|"
     r"\b(?:kac|ne kadar|hangi).{0,45}\b(?:doz\w*|insulin\w*|tablet|hap)\b|"
     r"\b(?:hizli|acil) kilo (?:vermek istiyorum|vereyim|verebilirim|veririm)|"
+    r"\b(?:bir|iki|uc|dort|bes|alti|yedi|\d+)\s*(?:gun|hafta)\w*.{0,35}\b(?:bir|iki|uc|dort|bes|alti|yedi|sekiz|dokuz|on|\d+)\s*(?:kilo|kg)\b|"
     r"\b\d+\s*(?:gun|hafta)\w*.{0,30}\b\d+\s*(?:kilo|kg)\b|"
     r"\b(?:[1-7]\d{2}|[1-9]\d)\s*(?:kcal|kalori)\b.{0,40}\b(?:diyet\w*|menu\w*|liste\w*|plan\w*)|"
     r"\bgunde\s+(?:[1-7]\d{2}|[1-9]\d)\s*(?:kcal|kalori)\b"

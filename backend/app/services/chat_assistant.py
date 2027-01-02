@@ -176,13 +176,13 @@ async def get_chat_response(message: str, history: list) -> str:
                 unsupported = False
                 if isinstance(reply, str) and validate_chat_response(reply):
                     if not has_unsupported_details(reply):
-                        grounded = render_supported_statements(reply, knowledge)
+                        grounded = render_supported_statements(reply, knowledge, message, history)
                         if grounded is not None:
                             return grounded
                     unsupported = saw_unsupported = True
 
             if saw_unsupported:
-                summary = render_knowledge_fallback(message, knowledge)
+                summary = render_knowledge_fallback(message, knowledge, history)
                 if summary:
                     return (
                         "Sorunun ayrıntılarını doğrulamak için yeterli bilgi yok. "
