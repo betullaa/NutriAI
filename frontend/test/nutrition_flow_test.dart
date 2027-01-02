@@ -11,6 +11,7 @@ import 'package:nutri_ai/app/theme.dart';
 import 'package:nutri_ai/main.dart';
 import 'package:nutri_ai/models/meal_entry.dart';
 import 'package:nutri_ai/screens/user_profile_screen.dart';
+import 'package:nutri_ai/services/local_meal_repository.dart';
 import 'package:nutri_ai/services/local_user_profile_repository.dart';
 import 'package:nutri_ai/services/meal_repository.dart';
 import 'package:nutri_ai/widgets/meal_save_dialog.dart';
@@ -232,6 +233,16 @@ final class _StoredPrivacyFixture implements UserProfileRecordStore {
   Future<void> remove() async => fail('Beklenmeyen profil silme işlemi.');
 }
 
+final class _ManualMealStore implements MealRecordStore {
+  String? value;
+  @override
+  Future<Object?> read() async => value;
+  @override
+  Future<void> write(String json) async => value = json;
+  @override
+  Future<void> remove() async => value = null;
+}
+
 Widget _app(
   _Api api,
   _Picker picker, {
@@ -305,6 +316,92 @@ Future<void> _manualSelect(WidgetTester tester, String id) async {
 }
 
 void main() {
+  testWidgets(
+    'Profilsiz katalog adayından düzenlenebilir boş manuel forma ve onaylı kayda geçilir',
+    (tester) async {
+      final api = _Api();
+      final repository = LocalMealRepository.withStore(_ManualMealStore());
+      await _open(
+        tester,
+        api,
+        _Picker(),
+        meals: repository,
+        now: () => DateTime(2026, 12, 21),
+      );
+      await _tap(tester, _label(_manual));
+      await _tap(tester, _food('asure'));
+      await _tap(
+        tester,
+        find.byKey(const ValueKey('candidate-food-manual-nutrition')),
+      );
+      final name = find.widgetWithText(TextFormField, 'Yemek veya ürün adı');
+      expect(tester.widget<TextFormField>(name).controller!.text, 'Aşure');
+      for (final label in [
+        'Enerji (kcal)',
+        'Protein (g)',
+        'Toplam karbonhidrat (g)',
+        'Yağ (g)',
+        'Lif (g)',
+      ]) {
+        final field = find.widgetWithText(TextFormField, label);
+        expect(tester.widget<TextFormField>(field).controller!.text, isEmpty);
+      }
+      await tester.enterText(name, 'Ev yapımı aşure');
+      final amount = find.widgetWithText(TextFormField, 'Tüketilen miktar (g)');
+      await tester.ensureVisible(amount);
+      await tester.enterText(amount, '150');
+      tester.testTextInput.hide();
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(_label('Tüketimi hesapla'));
+      await tester.pumpAndSettle();
+      await tester.tap(_label('Tüketimi hesapla'));
+      await tester.pumpAndSettle();
+      expect(await repository.readRecords(), isEmpty);
+      expect(_label('Protein: Veri yok'), findsOneWidget);
+      await tester.ensureVisible(_label('Öğünü kaydet'));
+      await tester.pumpAndSettle();
+      await tester.tap(_label('Öğünü kaydet'));
+      await tester.pumpAndSettle();
+      await _tap(tester, _label('Vazgeç'));
+      expect(await repository.readRecords(), isEmpty);
+      await tester.ensureVisible(_label('Öğünü kaydet'));
+      await tester.pumpAndSettle();
+      await tester.tap(_label('Öğünü kaydet'));
+      await tester.pumpAndSettle();
+      await _tap(tester, _label('Onayla ve kaydet'));
+      final records = await repository.readRecords();
+      expect(records, hasLength(1));
+      final meal = records.single as ManualMealEntry;
+      expect(meal.productName, 'Ev yapımı aşure');
+      expect(meal.sourceType, MealSourceType.userEntered);
+      expect(meal.nutrients.energyKcal, isNull);
+      expect(meal.nutrients.proteinG, isNull);
+      expect(api.calculationRequests, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'Analiz önerisinden onaylanan profilsiz yemek manuel forma aktarılır',
+    (tester) async {
+      final api = _Api(
+        analysisReply: () async => _json(_predicted(foodName: 'asure')),
+      );
+      await _open(tester, api, _Picker());
+      await _choosePhoto(tester);
+      await _analyze(tester);
+      await _tap(tester, _label(_suggestions));
+      await _tap(tester, _food('asure'));
+      await _tap(tester, _label(_confirm));
+      expect(_label(_missingProfile), findsOneWidget);
+      await _tap(
+        tester,
+        find.byKey(const ValueKey('confirmed-food-manual-nutrition')),
+      );
+      final name = find.widgetWithText(TextFormField, 'Yemek veya ürün adı');
+      expect(tester.widget<TextFormField>(name).controller!.text, 'Aşure');
+      expect(api.calculationRequests, isEmpty);
+    },
+  );
   testWidgets(
     'Katalog yalnızca eylemle yüklenir ve oturumda tekrar kullanılır',
     (tester) async {

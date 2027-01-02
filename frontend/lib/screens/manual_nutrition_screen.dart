@@ -14,11 +14,13 @@ class ManualNutritionScreen extends StatefulWidget {
     required this.repository,
     required this.now,
     required this.onSaved,
+    this.initialFoodName,
   });
 
   final MealRepository repository;
   final DateTime Function() now;
   final VoidCallback onSaved;
+  final String? initialFoodName;
 
   @override
   State<ManualNutritionScreen> createState() => _ManualNutritionScreenState();
@@ -44,6 +46,7 @@ class _ManualNutritionScreenState extends State<ManualNutritionScreen> {
   @override
   void initState() {
     super.initState();
+    _name.text = widget.initialFoodName ?? '';
     _consumedDay = DateUtils.dateOnly(widget.now().toLocal());
   }
 

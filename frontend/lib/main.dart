@@ -971,6 +971,13 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
                   Text(confirmed.nameTr),
                   const Text('Kullanıcı tarafından onaylandı.'),
                   Text(_profileAvailability(confirmed)),
+                  if (!confirmed.nutritionAvailable)
+                    OutlinedButton.icon(
+                      key: const ValueKey('confirmed-food-manual-nutrition'),
+                      onPressed: () => _openManualNutrition(confirmed.nameTr),
+                      icon: const Icon(Icons.edit_note),
+                      label: const Text('Besin değerlerini manuel gir'),
+                    ),
                   TextButton(
                     onPressed:
                         catalogActionsBlocked ||
@@ -1473,7 +1480,18 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
                     itemBuilder: (context, index) => foodTile(foods[index]),
                   ),
                 ),
-              if (candidate != null) Text('Seçilen yemek: ${candidate.nameTr}'),
+              if (candidate != null) ...[
+                Text('Seçilen yemek: ${candidate.nameTr}'),
+                if (!candidate.nutritionAvailable) ...[
+                  Text(_profileAvailability(candidate)),
+                  OutlinedButton.icon(
+                    key: const ValueKey('candidate-food-manual-nutrition'),
+                    onPressed: () => _openManualNutrition(candidate.nameTr),
+                    icon: const Icon(Icons.edit_note),
+                    label: const Text('Besin değerlerini manuel gir'),
+                  ),
+                ],
+              ],
               FilledButton(
                 onPressed: candidate == null
                     ? null
@@ -1817,6 +1835,21 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
     if (mounted) setState(() => _intakeRevision++);
   }
 
+  Future<void> _openManualNutrition([String? initialFoodName]) async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => ManualNutritionScreen(
+          repository: _mealRepository,
+          now: widget.now,
+          initialFoodName: initialFoodName,
+          onSaved: () {
+            if (mounted) setState(() => _intakeRevision++);
+          },
+        ),
+      ),
+    );
+  }
+
   Widget _buildAnalyzeScreen() {
     final confirmed = _confirmedFood;
     final theme = Theme.of(context);
@@ -1852,17 +1885,7 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
               _buildAnalysisPhoto(),
               const SizedBox(height: NutriSpacing.md),
               OutlinedButton.icon(
-                onPressed: () => Navigator.of(context).push<bool>(
-                  MaterialPageRoute<bool>(
-                    builder: (_) => ManualNutritionScreen(
-                      repository: _mealRepository,
-                      now: widget.now,
-                      onSaved: () {
-                        if (mounted) setState(() => _intakeRevision++);
-                      },
-                    ),
-                  ),
-                ),
+                onPressed: _openManualNutrition,
                 icon: const Icon(Icons.edit_note),
                 label: const Text('Besin değerlerini manuel gir'),
               ),
