@@ -248,7 +248,13 @@ void main() {
 
   test('rejects missing or mistyped fields and unsupported schemas safely', () {
     final json = _entry().toJson();
-    for (final key in json.keys.where((key) => key != 'meal_category')) {
+    expect(
+      MealEntry.fromJson({...json}..remove('source_type')).sourceType,
+      MealSourceType.verifiedCatalog,
+    );
+    for (final key in json.keys.where(
+      (key) => key != 'meal_category' && key != 'source_type',
+    )) {
       expect(
         () => MealEntry.fromJson({...json}..remove(key)),
         throwsFormatException,

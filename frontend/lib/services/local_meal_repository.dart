@@ -14,7 +14,7 @@ abstract interface class MealRecordStore {
 
 /// Serializes operations within one Dart isolate. The preferences API does
 /// not guarantee physical disk persistence or coordination across tabs.
-final class LocalMealRepository implements MealRepository {
+final class LocalMealRepository implements MixedMealRepository {
   LocalMealRepository() : this.withStore(_preferencesStore);
 
   LocalMealRepository.withStore(this._store)
@@ -28,7 +28,26 @@ final class LocalMealRepository implements MealRepository {
   final _MealOperationQueue _queue;
 
   @override
-  Future<List<MealEntry>> readAll() => _queue.run(_readEntries);
+  Future<List<MealEntry>> readAll() => _queue.run(
+    () async =>
+        List.unmodifiable((await _readEntries()).whereType<MealEntry>()),
+  );
+
+  @override
+  Future<List<MealRecord>> readRecords() => _queue.run(_readEntries);
+
+  @override
+  Future<List<MealRecord>> readRecordsForDay(String consumedOnLocal) =>
+      _queue.run(() async {
+        if (!MealEntry.isValidConsumedOnLocal(consumedOnLocal)) {
+          throw const MealStorageException(MealStorageError.invalidDay);
+        }
+        return List.unmodifiable(
+          (await _readEntries()).where(
+            (entry) => entry.consumedOnLocal == consumedOnLocal,
+          ),
+        );
+      });
 
   @override
   Future<List<MealEntry>> readForDay(String consumedOnLocal) =>
@@ -38,12 +57,20 @@ final class LocalMealRepository implements MealRepository {
         }
         final entries = await _readEntries();
         return List.unmodifiable(
-          entries.where((entry) => entry.consumedOnLocal == consumedOnLocal),
+          entries.whereType<MealEntry>().where(
+            (entry) => entry.consumedOnLocal == consumedOnLocal,
+          ),
         );
       });
 
   @override
-  Future<void> save(MealEntry entry) => _queue.run(() async {
+  Future<void> save(MealEntry entry) => saveRecord(entry);
+
+  @override
+  Future<void> saveRecord(MealRecord entry) => _queue.run(() async {
+    if (entry is! MealEntry && entry is! ManualMealEntry) {
+      throw const MealStorageException(MealStorageError.corruptCollection);
+    }
     final entries = await _readEntries();
     for (final existing in entries) {
       if (existing.entryId != entry.entryId) continue;
@@ -71,7 +98,7 @@ final class LocalMealRepository implements MealRepository {
     await _accessStore(_store.remove);
   });
 
-  Future<List<MealEntry>> _readEntries() async {
+  Future<List<MealRecord>> _readEntries() async {
     final raw = await _accessStore(_store.read);
     if (raw == null) return const [];
     if (raw is! String) _corrupt();
@@ -85,17 +112,25 @@ final class LocalMealRepository implements MealRepository {
       final records = decoded['entries'];
       if (records is! List<Object?>) _corrupt();
 
-      final entries = <MealEntry>[];
+      final entries = <MealRecord>[];
       final ids = <String>{};
       for (final record in records) {
         final entryVersion = record is Map<String, Object?>
             ? record['schema_version']
             : null;
         if (entryVersion is int &&
-            entryVersion != MealEntry.currentSchemaVersion) {
+            entryVersion != MealEntry.currentSchemaVersion &&
+            entryVersion != 2) {
           _unsupported();
         }
-        final entry = MealEntry.fromJson(record);
+        if (entryVersion == 2 &&
+            record is Map<String, Object?> &&
+            record['source_type'] != 'user_entered') {
+          _unsupported();
+        }
+        final MealRecord entry = entryVersion == 2
+            ? ManualMealEntry.fromJson(record)
+            : MealEntry.fromJson(record);
         if (!ids.add(entry.entryId)) {
           throw const MealStorageException(MealStorageError.duplicateEntryId);
         }
@@ -109,7 +144,7 @@ final class LocalMealRepository implements MealRepository {
   }
 
   // Callers pass validated MealEntry instances and preserve unique IDs.
-  Future<void> _writeEntries(List<MealEntry> entries) => _accessStore(
+  Future<void> _writeEntries(List<MealRecord> entries) => _accessStore(
     () => _store.write(
       jsonEncode({
         'schema_version': currentStorageSchemaVersion,
@@ -118,7 +153,7 @@ final class LocalMealRepository implements MealRepository {
     ),
   );
 
-  static int _compareEntries(MealEntry first, MealEntry second) {
+  static int _compareEntries(MealRecord first, MealRecord second) {
     final day = second.consumedOnLocal.compareTo(first.consumedOnLocal);
     if (day != 0) return day;
     final time = second.recordedAtUtc.compareTo(first.recordedAtUtc);

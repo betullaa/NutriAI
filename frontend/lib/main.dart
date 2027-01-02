@@ -19,6 +19,7 @@ import 'models/user_profile.dart';
 import 'screens/assistant_chat_screen.dart';
 import 'screens/home_overview.dart';
 import 'screens/meal_history_screen.dart';
+import 'screens/manual_nutrition_screen.dart';
 import 'screens/user_profile_screen.dart';
 import 'services/local_meal_repository.dart';
 import 'services/local_user_profile_repository.dart';
@@ -127,6 +128,8 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
   final ScrollController _chatScrollController = ScrollController();
   final List<Map<String, String>> _chatMessages = [];
   bool _isSendingChat = false;
+  int _chatGeneration = 0;
+  bool _chatClearDialogOpen = false;
   String? _chatError;
 
   // Yerel Chrome denemesi için: telefon/emülatör bağlantısı daha sonra ayarlanacak.
@@ -1596,6 +1599,7 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
 
     // Geçmişi yeni mesajı eklemeden al; API yeni mesajı kendisi ekler.
     final body = encodeChatRequest(message, _chatMessages);
+    final generation = _chatGeneration;
 
     setState(() {
       _chatMessages.add({'role': 'user', 'content': message});
@@ -1626,7 +1630,7 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
         );
       }
 
-      if (!mounted) return;
+      if (!mounted || generation != _chatGeneration) return;
       setState(() {
         _chatMessages.add({
           'role': 'assistant',
@@ -1635,7 +1639,7 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
       });
       _scrollChatToBottom();
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || generation != _chatGeneration) return;
       setState(() {
         // Başarısız istek sohbet geçmişine dahil edilmesin.
         if (_chatMessages.isNotEmpty &&
@@ -1658,8 +1662,41 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
       });
       _scrollChatToBottom();
     } finally {
-      if (mounted) setState(() => _isSendingChat = false);
+      if (mounted && generation == _chatGeneration) {
+        setState(() => _isSendingChat = false);
+      }
     }
+  }
+
+  Future<void> _clearChat() async {
+    if (_chatClearDialogOpen) return;
+    _chatClearDialogOpen = true;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Sohbet temizlensin mi?'),
+        content: const Text('Mesajlar ve yazdığınız taslak temizlenecek.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Temizle'),
+          ),
+        ],
+      ),
+    );
+    _chatClearDialogOpen = false;
+    if (!mounted || confirmed != true) return;
+    setState(() {
+      _chatGeneration++;
+      _chatMessages.clear();
+      _chatController.clear();
+      _chatError = null;
+      _isSendingChat = false;
+    });
   }
 
   Widget _buildChatScreen() => AssistantChatScreen(
@@ -1669,6 +1706,7 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
     isSending: _isSendingChat,
     error: _chatError,
     onSend: _sendChatMessage,
+    onClear: _clearChat,
   );
 
   void _openTab(int index) {
@@ -1812,6 +1850,22 @@ class _NutriHomeScreenState extends State<NutriHomeScreen> {
               ),
               const SizedBox(height: NutriSpacing.md),
               _buildAnalysisPhoto(),
+              const SizedBox(height: NutriSpacing.md),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push<bool>(
+                  MaterialPageRoute<bool>(
+                    builder: (_) => ManualNutritionScreen(
+                      repository: _mealRepository,
+                      now: widget.now,
+                      onSaved: () {
+                        if (mounted) setState(() => _intakeRevision++);
+                      },
+                    ),
+                  ),
+                ),
+                icon: const Icon(Icons.edit_note),
+                label: const Text('Besin değerlerini manuel gir'),
+              ),
               const SizedBox(height: NutriSpacing.md),
               _buildFoodSelection(),
               if (confirmed != null &&

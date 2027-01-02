@@ -2,8 +2,223 @@ import 'nutrition_models.dart';
 
 enum MealCategory { breakfast, lunch, dinner, snack }
 
+enum MealSourceType { verifiedCatalog, userEntered }
+
+enum ManualAmountUnit { gram, milliliter, portion }
+
+abstract interface class MealRecord {
+  String get entryId;
+  DateTime get recordedAtUtc;
+  String get consumedOnLocal;
+  MealSourceType get sourceType;
+  NutrientValues get nutrients;
+  Map<String, Object?> toJson();
+}
+
+/// A user-confirmed snapshot of nutrition values entered from a label.
+final class ManualMealEntry implements MealRecord {
+  ManualMealEntry({
+    required this.entryId,
+    required this.productName,
+    required this.amount,
+    required this.amountUnit,
+    required this.nutrients,
+    required this.recordedAtUtc,
+    required this.consumedOnLocal,
+    required this.confirmed,
+    this.mealCategory,
+  }) {
+    if (!RegExp(r'^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$').hasMatch(entryId)) {
+      throw const FormatException('Geçersiz öğün kimliği.');
+    }
+    if (productName.trim().isEmpty || productName.length > 200) {
+      throw const FormatException('Geçersiz ürün adı.');
+    }
+    if (!amount.isFinite || amount <= 0 || amount > 10000) {
+      throw const FormatException('Geçersiz miktar.');
+    }
+    if (!confirmed) throw const FormatException('Kullanıcı onayı gerekli.');
+    if (!MealEntry.isValidConsumedOnLocal(consumedOnLocal)) {
+      throw const FormatException('Geçersiz tüketim günü.');
+    }
+    if (!recordedAtUtc.isUtc ||
+        recordedAtUtc.year < 1 ||
+        recordedAtUtc.year > 9999) {
+      throw const FormatException('Geçersiz UTC zamanı.');
+    }
+  }
+
+  factory ManualMealEntry.fromJson(Object? json) {
+    if (json is! Map<String, Object?>) {
+      throw const FormatException('Geçersiz manuel öğün.');
+    }
+    T field<T>(String key) {
+      final value = json[key];
+      if (value is! T) throw FormatException('Geçersiz alan: $key.');
+      return value;
+    }
+
+    if (field<int>('schema_version') != 2 ||
+        field<String>('source_type') != 'user_entered') {
+      throw const FormatException('Desteklenmeyen manuel öğün türü.');
+    }
+    final unit = field<String>('amount_unit');
+    final category = json['meal_category'];
+    if (!ManualAmountUnit.values.any((value) => value.name == unit) ||
+        (category != null &&
+            (category is! String ||
+                !MealCategory.values.any((value) => value.name == category)))) {
+      throw const FormatException('Geçersiz birim veya kategori.');
+    }
+    final timestamp = field<String>('recorded_at_utc');
+    final parsed = DateTime.tryParse(timestamp);
+    if (parsed == null ||
+        !timestamp.endsWith('Z') ||
+        timestamp.length < 11 ||
+        !MealEntry.isValidConsumedOnLocal(timestamp.substring(0, 10))) {
+      throw const FormatException('Geçersiz UTC zamanı.');
+    }
+    return ManualMealEntry(
+      entryId: field<String>('entry_id'),
+      productName: field<String>('product_name'),
+      amount: field<num>('amount').toDouble(),
+      amountUnit: ManualAmountUnit.values.byName(unit),
+      nutrients: ManualNutrients.fromJson(json['nutrients']),
+      recordedAtUtc: parsed,
+      consumedOnLocal: field<String>('consumed_on_local'),
+      confirmed: field<bool>('confirmed'),
+      mealCategory: category == null
+          ? null
+          : MealCategory.values.byName(category as String),
+    );
+  }
+
+  @override
+  final String entryId;
+  final String productName;
+  final double amount;
+  final ManualAmountUnit amountUnit;
+  @override
+  final ManualNutrients nutrients;
+  @override
+  final DateTime recordedAtUtc;
+  @override
+  final String consumedOnLocal;
+  final bool confirmed;
+  final MealCategory? mealCategory;
+  @override
+  MealSourceType get sourceType => MealSourceType.userEntered;
+
+  @override
+  Map<String, Object?> toJson() => {
+    'schema_version': 2,
+    'source_type': 'user_entered',
+    'entry_id': entryId,
+    'product_name': productName,
+    'amount': amount,
+    'amount_unit': amountUnit.name,
+    'nutrients': nutrients.toJson(),
+    'recorded_at_utc': recordedAtUtc.toIso8601String(),
+    'consumed_on_local': consumedOnLocal,
+    'confirmed': confirmed,
+    'meal_category': mealCategory?.name,
+  };
+}
+
+final class ManualNutrients implements NutrientValues {
+  ManualNutrients({
+    this.energyKcal,
+    this.proteinG,
+    this.carbsTotalG,
+    this.carbsAvailableG,
+    this.fatG,
+    this.fiberG,
+  }) {
+    for (final value in toJson().values) {
+      if (value != null && (!value.isFinite || value < 0)) {
+        throw const FormatException('Geçersiz besin değeri.');
+      }
+    }
+  }
+
+  factory ManualNutrients.fromJson(Object? json) {
+    if (json is! Map<String, Object?>) {
+      throw const FormatException('Geçersiz besin değerleri.');
+    }
+    double? read(String key) {
+      if (!json.containsKey(key)) throw FormatException('Eksik alan: $key.');
+      final value = json[key];
+      if (value == null) return null;
+      if (value is! num) throw FormatException('Geçersiz alan: $key.');
+      return value.toDouble();
+    }
+
+    return ManualNutrients(
+      energyKcal: read('energy_kcal'),
+      proteinG: read('protein_g'),
+      carbsTotalG: read('carbs_total_g'),
+      carbsAvailableG: read('carbs_available_g'),
+      fatG: read('fat_g'),
+      fiberG: read('fiber_g'),
+    );
+  }
+
+  @override
+  final double? energyKcal;
+  @override
+  final double? proteinG;
+  @override
+  final double? carbsTotalG;
+  @override
+  final double? carbsAvailableG;
+  @override
+  final double? fatG;
+  @override
+  final double? fiberG;
+
+  /// Values and both quantities must use the same declared reference unit.
+  ManualNutrients forAmount({
+    required double referenceAmount,
+    required ManualAmountUnit referenceUnit,
+    required double consumedAmount,
+    required ManualAmountUnit consumedUnit,
+  }) {
+    if (referenceUnit != consumedUnit) {
+      throw const FormatException('Farklı miktar birimleri dönüştürülemez.');
+    }
+    if (!referenceAmount.isFinite ||
+        referenceAmount <= 0 ||
+        !consumedAmount.isFinite ||
+        consumedAmount <= 0) {
+      throw const FormatException('Geçersiz referans veya tüketim miktarı.');
+    }
+    final factor = consumedAmount / referenceAmount;
+    if (!factor.isFinite || factor <= 0) {
+      throw const FormatException('Geçersiz porsiyon oranı.');
+    }
+    double? scale(double? value) => value == null ? null : value * factor;
+    return ManualNutrients(
+      energyKcal: scale(energyKcal),
+      proteinG: scale(proteinG),
+      carbsTotalG: scale(carbsTotalG),
+      carbsAvailableG: scale(carbsAvailableG),
+      fatG: scale(fatG),
+      fiberG: scale(fiberG),
+    );
+  }
+
+  Map<String, double?> toJson() => {
+    'energy_kcal': energyKcal,
+    'protein_g': proteinG,
+    'carbs_total_g': carbsTotalG,
+    'carbs_available_g': carbsAvailableG,
+    'fat_g': fatG,
+    'fiber_g': fiberG,
+  };
+}
+
 /// An immutable snapshot of one confirmed portion.
-final class MealEntry {
+final class MealEntry implements MealRecord {
   static const int currentSchemaVersion = 1;
   static final _entryIdPattern = RegExp(r'^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$');
   static final _catalogIdPattern = RegExp(r'^[a-z0-9]+(?:_[a-z0-9]+)*$');
@@ -56,6 +271,10 @@ final class MealEntry {
 
     if (requiredField<int>('schema_version') != currentSchemaVersion) {
       throw const FormatException('Desteklenmeyen öğün şema sürümü.');
+    }
+    if (value.containsKey('source_type') &&
+        value['source_type'] != 'verified_catalog') {
+      _invalid('source_type');
     }
 
     final category = value['meal_category'];
@@ -146,7 +365,10 @@ final class MealEntry {
     }
   }
 
+  @override
   final String entryId;
+  @override
+  MealSourceType get sourceType => MealSourceType.verifiedCatalog;
   int get schemaVersion => currentSchemaVersion;
   final String foodId;
 
@@ -157,6 +379,7 @@ final class MealEntry {
   final String profileNameTr;
   final String profileNameEn;
   final double portionG;
+  @override
   final NutritionValues nutrients;
   final String catalogVersion;
   final NutritionSource source;
@@ -167,13 +390,17 @@ final class MealEntry {
   final String matchScope;
   final bool requiresUserConfirmation;
   final String estimateNote;
+  @override
   final DateTime recordedAtUtc;
+  @override
   final String consumedOnLocal;
   final MealCategory? mealCategory;
 
+  @override
   Map<String, Object?> toJson() => {
     'entry_id': entryId,
     'schema_version': schemaVersion,
+    'source_type': 'verified_catalog',
     'food_id': foodId,
     'profile_id': profileId,
     'food_name_tr': foodNameTr,

@@ -110,6 +110,51 @@ void main() {
     repository = LocalMealRepository.withStore(slot);
   });
 
+  test(
+    'catalog and manual records share storage, reload and delete safely',
+    () async {
+      final mixed = repository as MixedMealRepository;
+      final catalog = _meal('catalog_1');
+      final manual = ManualMealEntry(
+        entryId: 'manual_1',
+        productName: 'Sentetik ürün',
+        amount: 200,
+        amountUnit: ManualAmountUnit.milliliter,
+        nutrients: ManualNutrients(energyKcal: 120, proteinG: 0),
+        recordedAtUtc: DateTime.utc(2026, 12, 23),
+        consumedOnLocal: '2026-12-22',
+        confirmed: true,
+      );
+      await mixed.saveRecord(catalog);
+      await mixed.saveRecord(manual);
+      await mixed.saveRecord(manual);
+      final reloaded = LocalMealRepository.withStore(slot);
+      final all = await reloaded.readRecords();
+      expect(all.map((entry) => entry.entryId), ['manual_1', 'catalog_1']);
+      expect(all.first.sourceType, MealSourceType.userEntered);
+      expect((all.first as ManualMealEntry).nutrients.proteinG, 0);
+      expect((all.first as ManualMealEntry).nutrients.fiberG, isNull);
+      expect(
+        (all.first as ManualMealEntry).amountUnit,
+        ManualAmountUnit.milliliter,
+      );
+      expect(all.last.sourceType, MealSourceType.verifiedCatalog);
+      expect(
+        (await reloaded.readRecordsForDay('2026-12-22')).single.entryId,
+        'manual_1',
+      );
+      expect((await reloaded.readAll()).single.entryId, 'catalog_1');
+      final raw = jsonDecode(slot.raw as String) as Map<String, dynamic>;
+      final records = raw['entries'] as List<dynamic>;
+      expect(records.first['source_type'], 'user_entered');
+      expect(records.last['source_type'], 'verified_catalog');
+      await reloaded.delete('catalog_1', confirmed: true);
+      expect((await reloaded.readRecords()).single.entryId, 'manual_1');
+      await reloaded.delete('manual_1', confirmed: true);
+      expect(await reloaded.readRecords(), isEmpty);
+    },
+  );
+
   test('missing collections and days return immutable empty lists', () async {
     final all = await repository.readAll();
     final day = await repository.readForDay('2026-12-21');

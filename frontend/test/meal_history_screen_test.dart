@@ -15,6 +15,7 @@ import 'package:nutri_ai/screens/meal_history_screen.dart';
 import 'package:nutri_ai/services/local_meal_repository.dart';
 import 'package:nutri_ai/services/local_user_profile_repository.dart';
 import 'package:nutri_ai/services/meal_repository.dart';
+import 'package:nutri_ai/widgets/daily_intake_card.dart';
 
 String _dayKey(DateTime date) => date.toIso8601String().split('T').first;
 
@@ -198,6 +199,93 @@ Future<void> _enterDay(WidgetTester tester, DateTime date) async {
 }
 
 void main() {
+  testWidgets('karma geçmiş manuel kaydı birimiyle gösterir ve siler', (
+    tester,
+  ) async {
+    final store = _MemoryStore();
+    final repository = LocalMealRepository.withStore(store);
+    await repository.save(_meal('catalog_mix', 'Baklava', day: '2026-12-20'));
+    await repository.saveRecord(
+      ManualMealEntry(
+        entryId: 'manual_mix',
+        productName: 'Örnek içecek',
+        amount: 150,
+        amountUnit: ManualAmountUnit.milliliter,
+        nutrients: ManualNutrients(energyKcal: 0, proteinG: null),
+        recordedAtUtc: DateTime.utc(2026, 12, 22),
+        consumedOnLocal: '2026-12-21',
+        confirmed: true,
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: NutriTheme.lightTheme,
+        home: MealHistoryScreen(repository: repository),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Örnek içecek'), findsOneWidget);
+    expect(find.text('Kullanıcı tarafından girildi'), findsOneWidget);
+    expect(find.text('Porsiyon: 150 ml'), findsOneWidget);
+    expect(find.textContaining('Veri yok'), findsWidgets);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: NutriTheme.lightTheme,
+        home: Scaffold(
+          body: DailyIntakeCard(
+            repository: repository,
+            now: () => DateTime(2026, 12, 21, 12),
+            revision: 0,
+            onOpenHistory: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Kısmi toplam, yalnızca değeri bilinen öğünleri içerir.'),
+      findsNothing,
+    );
+    await repository.save(
+      _meal('catalog_today', 'Bugünkü yemek', day: '2026-12-21'),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: NutriTheme.lightTheme,
+        home: Scaffold(
+          body: DailyIntakeCard(
+            repository: repository,
+            now: () => DateTime(2026, 12, 21, 12),
+            revision: 1,
+            onOpenHistory: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Kısmi toplam, yalnızca değeri bilinen öğünleri içerir.'),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: NutriTheme.lightTheme,
+        home: MealHistoryScreen(repository: repository),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('delete-meal-manual_mix')));
+    await tester.pumpAndSettle();
+    expect(find.text('Örnek içecek'), findsWidgets);
+    await tester.tap(find.text('Sil').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Örnek içecek'), findsNothing);
+    expect(
+      (await repository.readRecords()).map((entry) => entry.entryId),
+      containsAll(['catalog_mix', 'catalog_today']),
+    );
+  });
+
   testWidgets(
     'Ana Sayfa geçmişi profil ve HTTP olmadan açar, analiz durumunu korur',
     (tester) async {

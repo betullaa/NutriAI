@@ -11,7 +11,23 @@ enum _HistoryFilter { all, today, date }
 
 enum _HistoryRemoval { entry, all, reset }
 
-typedef _RemovalRequest = ({_HistoryRemoval kind, MealEntry? entry});
+typedef _RemovalRequest = ({_HistoryRemoval kind, MealRecord? entry});
+
+String _mealName(MealRecord entry) => switch (entry) {
+  MealEntry() => entry.foodNameTr,
+  ManualMealEntry() => entry.productName,
+  _ => throw StateError('Desteklenmeyen öğün türü.'),
+};
+
+String _mealAmount(MealRecord entry) => switch (entry) {
+  MealEntry() => formatNutrient(entry.portionG, 'g'),
+  ManualMealEntry() => formatNutrient(entry.amount, switch (entry.amountUnit) {
+    ManualAmountUnit.gram => 'g',
+    ManualAmountUnit.milliliter => 'ml',
+    ManualAmountUnit.portion => 'porsiyon',
+  }),
+  _ => throw StateError('Desteklenmeyen öğün türü.'),
+};
 
 class MealHistoryScreen extends StatefulWidget {
   const MealHistoryScreen({super.key, required this.repository});
@@ -26,7 +42,7 @@ class _MealHistoryScreenState extends State<MealHistoryScreen> {
   _HistoryFilter _filter = _HistoryFilter.all;
   DateTime? _selectedDate;
   int _requestId = 0;
-  List<MealEntry>? _entries;
+  List<MealRecord>? _entries;
   String? _error;
   bool _canReset = false;
   bool _hasHistory = false;
@@ -66,12 +82,13 @@ class _MealHistoryScreenState extends State<MealHistoryScreen> {
     });
     try {
       final entries = await (date == null
-          ? widget.repository.readAll()
-          : widget.repository.readForDay(localDayKey(date)));
+          ? widget.repository.allMealRecords()
+          : widget.repository.mealRecordsForDay(localDayKey(date)));
       if (!mounted || requestId != _requestId) return;
       final hasHistory =
           entries.isNotEmpty ||
-          (date != null && (await widget.repository.readAll()).isNotEmpty);
+          (date != null &&
+              (await widget.repository.allMealRecords()).isNotEmpty);
       if (!mounted || requestId != _requestId) return;
       setState(() {
         _entries = entries;
@@ -110,8 +127,8 @@ class _MealHistoryScreenState extends State<MealHistoryScreen> {
     };
     final details = switch (request.kind) {
       _HistoryRemoval.entry => [
-        request.entry!.foodNameTr,
-        'Porsiyon: ${formatNutrient(request.entry!.portionG, 'g')}',
+        _mealName(request.entry!),
+        'Porsiyon: ${_mealAmount(request.entry!)}',
         'Tüketim tarihi: ${turkishDay(request.entry!.consumedOnLocal)}',
       ],
       _HistoryRemoval.all => [
@@ -460,15 +477,16 @@ class _MealHistoryScreenState extends State<MealHistoryScreen> {
 class _MealHistoryCard extends StatelessWidget {
   const _MealHistoryCard({required this.entry, required this.onDelete});
 
-  final MealEntry entry;
+  final MealRecord entry;
   final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
     final nutrients = entry.nutrients;
-    final source = entry.source;
+    final catalog = entry is MealEntry ? entry as MealEntry : null;
+    final manual = entry is ManualMealEntry ? entry as ManualMealEntry : null;
     final theme = Theme.of(context);
-    final category = switch (entry.mealCategory) {
+    final category = switch (catalog?.mealCategory ?? manual?.mealCategory) {
       MealCategory.breakfast => const Text('Öğün: Kahvaltı'),
       MealCategory.lunch => const Text('Öğün: Öğle yemeği'),
       MealCategory.dinner => const Text('Öğün: Akşam yemeği'),
@@ -491,13 +509,13 @@ class _MealHistoryCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    entry.foodNameTr,
+                    _mealName(entry),
                     style: theme.textTheme.titleLarge,
                   ),
                 ),
                 IconButton(
                   key: ValueKey('delete-meal-${entry.entryId}'),
-                  tooltip: 'Öğünü sil: ${entry.foodNameTr}',
+                  tooltip: 'Öğünü sil: ${_mealName(entry)}',
                   color: Theme.of(context).colorScheme.error,
                   onPressed: onDelete,
                   icon: const Icon(Icons.delete_outline),
@@ -505,14 +523,20 @@ class _MealHistoryCard extends StatelessWidget {
               ],
             ),
             Text(
-              'Porsiyon: ${formatNutrient(entry.portionG, 'g')}',
+              'Porsiyon: ${_mealAmount(entry)}',
               style: theme.textTheme.titleMedium,
             ),
             ?category,
-            Text(
-              'Besin profili: ${entry.profileNameTr}',
-              style: theme.textTheme.bodySmall,
-            ),
+            if (catalog != null)
+              Text(
+                'Besin profili: ${catalog.profileNameTr}',
+                style: theme.textTheme.bodySmall,
+              )
+            else
+              Text(
+                'Kullanıcı tarafından girildi',
+                style: theme.textTheme.bodySmall,
+              ),
             const SizedBox(height: NutriSpacing.sm),
             NutrientValueLine(
               label: 'Enerji',
@@ -556,14 +580,21 @@ class _MealHistoryCard extends StatelessWidget {
                 Text(
                   'Kullanılabilir karbonhidrat: ${formatNutrient(nutrients.carbsAvailableG, 'g')}',
                 ),
-                Text('Kaynak: ${source.attribution} (${source.sourceId})'),
-                Text('Kaynak kayıt kimliği: ${source.sourceRecordId}'),
-                Text('Kaynak sürümü: ${source.sourceRelease}'),
-                Text('Katalog sürümü: ${entry.catalogVersion}'),
-                Text('Hazırlanış: ${entry.preparation}'),
-                Text(nutritionScopeLabel(entry.matchScope)),
-                Text('Tahmin notu: ${entry.estimateNote}'),
-                Text('Sınırlamalar: ${entry.limitations}'),
+                if (catalog != null) ...[
+                  Text(
+                    'Kaynak: ${catalog.source.attribution} (${catalog.source.sourceId})',
+                  ),
+                  Text(
+                    'Kaynak kayıt kimliği: ${catalog.source.sourceRecordId}',
+                  ),
+                  Text('Kaynak sürümü: ${catalog.source.sourceRelease}'),
+                  Text('Katalog sürümü: ${catalog.catalogVersion}'),
+                  Text('Hazırlanış: ${catalog.preparation}'),
+                  Text(nutritionScopeLabel(catalog.matchScope)),
+                  Text('Tahmin notu: ${catalog.estimateNote}'),
+                  Text('Sınırlamalar: ${catalog.limitations}'),
+                ] else
+                  const Text('Kaynak: Kullanıcı tarafından girildi'),
               ],
             ),
           ],

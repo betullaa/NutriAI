@@ -14,6 +14,7 @@ class AssistantChatScreen extends StatelessWidget {
     required this.isSending,
     required this.error,
     required this.onSend,
+    required this.onClear,
   });
 
   final TextEditingController controller;
@@ -22,6 +23,7 @@ class AssistantChatScreen extends StatelessWidget {
   final bool isSending;
   final String? error;
   final VoidCallback onSend;
+  final VoidCallback onClear;
 
   static const _questions = [
     'Besin etiketi nasıl okunur?',
@@ -44,7 +46,9 @@ class AssistantChatScreen extends StatelessWidget {
           ),
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final compact = constraints.maxHeight < 330 * textScale;
+              final compact =
+                  constraints.maxHeight < 330 * textScale ||
+                  constraints.maxWidth < 300 * textScale;
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -98,6 +102,12 @@ class AssistantChatScreen extends StatelessWidget {
               ),
             ],
           ),
+        ),
+        IconButton(
+          key: const ValueKey('chat-clear'),
+          icon: const Icon(Icons.delete_outline_rounded),
+          tooltip: 'Sohbeti temizle',
+          onPressed: onClear,
         ),
         IconButton(
           icon: const Icon(Icons.info_outline_rounded),

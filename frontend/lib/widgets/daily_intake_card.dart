@@ -80,7 +80,7 @@ class _DailyIntakeCardState extends State<DailyIntakeCard>
       _failed = false;
     });
     try {
-      final meals = await widget.repository.readForDay(day);
+      final meals = await widget.repository.mealRecordsForDay(day);
       if (!_canApply(requestId, day)) return;
       final summary = DailyIntakeSummary.fromMeals(day, meals);
       setState(() => _summary = summary);
@@ -156,7 +156,14 @@ class _DailyIntakeCardState extends State<DailyIntakeCard>
                 summary.availableCarbohydrate,
                 'g',
               ),
-              if (summary.availableCarbohydrate.isPartial)
+              if ([
+                summary.energy,
+                summary.protein,
+                summary.totalCarbohydrate,
+                summary.availableCarbohydrate,
+                summary.fat,
+                summary.fiber,
+              ].any((total) => total.isPartial))
                 const Text(
                   'Kısmi toplam, yalnızca değeri bilinen öğünleri içerir.',
                 ),

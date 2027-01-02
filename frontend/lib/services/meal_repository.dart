@@ -19,6 +19,29 @@ abstract interface class MealRepository {
   Future<void> clear({required bool confirmed});
 }
 
+/// Provides access to all record types in the existing history store.
+abstract interface class MixedMealRepository implements MealRepository {
+  Future<List<MealRecord>> readRecords();
+  Future<List<MealRecord>> readRecordsForDay(String consumedOnLocal);
+  Future<void> saveRecord(MealRecord entry);
+}
+
+extension MealRepositoryRecords on MealRepository {
+  Future<List<MealRecord>> allMealRecords() {
+    final repository = this;
+    return repository is MixedMealRepository
+        ? repository.readRecords()
+        : repository.readAll();
+  }
+
+  Future<List<MealRecord>> mealRecordsForDay(String day) {
+    final repository = this;
+    return repository is MixedMealRepository
+        ? repository.readRecordsForDay(day)
+        : repository.readForDay(day);
+  }
+}
+
 enum MealStorageError {
   corruptCollection,
   unsupportedSchema,

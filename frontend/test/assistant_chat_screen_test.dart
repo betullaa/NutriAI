@@ -38,6 +38,93 @@ http.Response _reply(String text) =>
     http.Response.bytes(utf8.encode(jsonEncode({'reply': text})), 200);
 
 void main() {
+  testWidgets('temizleme iptali mesajı ve taslağı korur', (tester) async {
+    await http.runWithClient(() async {
+      await _open(tester);
+      await tester.enterText(_composer, 'İlk soru');
+      await tester.pump();
+      await tester.tap(_send);
+      await tester.pumpAndSettle();
+      await tester.enterText(_composer, 'Taslak');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Sohbeti temizle'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Vazgeç'));
+      await tester.pumpAndSettle();
+      expect(find.text('İlk soru'), findsOneWidget);
+      expect(find.text('Örnek yanıt'), findsOneWidget);
+      expect(find.text('Taslak'), findsOneWidget);
+    }, () => MockClient((_) async => _reply('Örnek yanıt')));
+  });
+
+  testWidgets('temizleme bekleyen yanıtı dışlar ve yeni geçmiş boştur', (
+    tester,
+  ) async {
+    final old = Completer<http.Response>();
+    final next = Completer<http.Response>();
+    final requests = <Map<String, dynamic>>[];
+    await http.runWithClient(
+      () async {
+        await _open(tester);
+        await tester.enterText(_composer, 'Eski soru');
+        await tester.pump();
+        await tester.tap(_send);
+        await tester.pump();
+        await tester.enterText(_composer, 'Eski taslak');
+        await tester.pump();
+        await tester.tap(find.byTooltip('Sohbeti temizle'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Temizle'));
+        await tester.pumpAndSettle();
+        expect(find.text('Eski soru'), findsNothing);
+        expect(find.text('Eski taslak'), findsNothing);
+        expect(find.text('Merhaba! 👋'), findsOneWidget);
+        await tester.enterText(_composer, 'Yeni soru');
+        await tester.pump();
+        await tester.tap(_send);
+        await tester.pump();
+        expect(requests.last, {'message': 'Yeni soru', 'history': []});
+        old.complete(_reply('Gecikmiş eski yanıt'));
+        await tester.pumpAndSettle();
+        expect(find.text('Gecikmiş eski yanıt'), findsNothing);
+        expect(find.text('NutriAI yanıt hazırlıyor...'), findsOneWidget);
+        next.complete(_reply('Yeni yanıt'));
+        await tester.pumpAndSettle();
+        expect(find.text('Yeni yanıt'), findsOneWidget);
+      },
+      () => MockClient((request) {
+        requests.add(
+          jsonDecode(utf8.decode(request.bodyBytes)) as Map<String, dynamic>,
+        );
+        return requests.length == 1 ? old.future : next.future;
+      }),
+    );
+  });
+
+  testWidgets('temizleme hata bildirimi ve hatalı isteğin taslağını siler', (
+    tester,
+  ) async {
+    await http.runWithClient(
+      () async {
+        await _open(tester);
+        await tester.enterText(_composer, 'Hatalı soru');
+        await tester.pump();
+        await tester.tap(_send);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Mesaj gönderilemedi.'), findsOneWidget);
+        await tester.tap(find.byTooltip('Sohbeti temizle'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Temizle'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Mesaj gönderilemedi.'), findsNothing);
+        expect(find.text('Hatalı soru'), findsNothing);
+        expect(find.text('Merhaba! 👋'), findsOneWidget);
+      },
+      () =>
+          MockClient((_) async => throw http.ClientException('offline')),
+    );
+  });
+
   test('sohbet gövdesi Unicode karakter ve UTF-8 bayt sınırlarını korur', () {
     final body = encodeChatRequest('Peki lif?', [
       for (var index = 0; index < 12; index++)
@@ -107,38 +194,40 @@ void main() {
     }, () => MockClient((_) => pending.future));
   });
 
-  testWidgets('güvenli yanıt normal mesajdır ve takip isteğine geçmiş eklenir', (
-    tester,
-  ) async {
-    const first = 'Yumurta alerjim var.';
-    const safeReply = 'Sağlık durumunuz veya alerjiniz için uzmanınıza danışın.';
-    final requests = <Object?>[];
-    await http.runWithClient(
-      () async {
-        await _open(tester);
-        await tester.enterText(_composer, first);
-        await tester.pump();
-        await tester.tap(_send);
-        await tester.pumpAndSettle();
-        expect(find.text(safeReply), findsOneWidget);
-        await tester.enterText(_composer, 'Peki yumurta yiyebilir miyim?');
-        await tester.pump();
-        await tester.tap(_send);
-        await tester.pumpAndSettle();
-        expect(requests.last, {
-          'message': 'Peki yumurta yiyebilir miyim?',
-          'history': [
-            {'role': 'user', 'content': first},
-            {'role': 'assistant', 'content': safeReply},
-          ],
-        });
-      },
-      () => MockClient((request) async {
-        requests.add(jsonDecode(utf8.decode(request.bodyBytes)));
-        return _reply(safeReply);
-      }),
-    );
-  });
+  testWidgets(
+    'güvenli yanıt normal mesajdır ve takip isteğine geçmiş eklenir',
+    (tester) async {
+      const first = 'Yumurta alerjim var.';
+      const safeReply =
+          'Sağlık durumunuz veya alerjiniz için uzmanınıza danışın.';
+      final requests = <Object?>[];
+      await http.runWithClient(
+        () async {
+          await _open(tester);
+          await tester.enterText(_composer, first);
+          await tester.pump();
+          await tester.tap(_send);
+          await tester.pumpAndSettle();
+          expect(find.text(safeReply), findsOneWidget);
+          await tester.enterText(_composer, 'Peki yumurta yiyebilir miyim?');
+          await tester.pump();
+          await tester.tap(_send);
+          await tester.pumpAndSettle();
+          expect(requests.last, {
+            'message': 'Peki yumurta yiyebilir miyim?',
+            'history': [
+              {'role': 'user', 'content': first},
+              {'role': 'assistant', 'content': safeReply},
+            ],
+          });
+        },
+        () => MockClient((request) async {
+          requests.add(jsonDecode(utf8.decode(request.bodyBytes)));
+          return _reply(safeReply);
+        }),
+      );
+    },
+  );
 
   testWidgets(
     'örnek soru yalnızca taslağı doldurur; açık gönderim tek istek açar',

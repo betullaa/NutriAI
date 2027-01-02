@@ -1,10 +1,34 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nutri_ai/models/daily_intake_summary.dart';
+import 'package:nutri_ai/models/meal_entry.dart';
 
 import 'support/intake_fixture.dart';
 
 void main() {
   const day = '2026-12-21';
+
+  test('manual and catalog values are combined without filling gaps', () {
+    final manual = ManualMealEntry(
+      entryId: 'manual',
+      productName: 'Örnek',
+      amount: 200,
+      amountUnit: ManualAmountUnit.milliliter,
+      nutrients: ManualNutrients(energyKcal: 40, fatG: 0),
+      recordedAtUtc: DateTime.utc(2026, 12, 21),
+      consumedOnLocal: day,
+      confirmed: true,
+    );
+    final summary = DailyIntakeSummary.fromMeals(day, [
+      intakeMeal('catalog'),
+      manual,
+    ]);
+    expect(summary.energy.total, 700.125);
+    expect(summary.energy.isComplete, isTrue);
+    expect(summary.protein.isPartial, isTrue);
+    expect(summary.protein.missingCount, 1);
+    expect(summary.fat.total, 0);
+    expect(summary.fat.knownCount, 2);
+  });
 
   test('includes the saved portion based on the local day rather than UTC', () {
     final meal = intakeMeal('one');

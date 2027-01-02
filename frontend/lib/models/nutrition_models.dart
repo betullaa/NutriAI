@@ -157,7 +157,16 @@ final class NutritionProfile extends _ProfileDetails {
   final NutritionValues nutrients;
 }
 
-final class NutritionValues {
+abstract interface class NutrientValues {
+  double? get energyKcal;
+  double? get proteinG;
+  double? get carbsTotalG;
+  double? get carbsAvailableG;
+  double? get fatG;
+  double? get fiberG;
+}
+
+final class NutritionValues implements NutrientValues {
   factory NutritionValues.fromJson(Object? value) =>
       NutritionValues._(_Json(value, 'nutrients'));
 
@@ -171,11 +180,17 @@ final class NutritionValues {
       fatG = json.number('fat_g'),
       fiberG = json.number('fiber_g');
 
+  @override
   final double energyKcal;
+  @override
   final double proteinG;
+  @override
   final double carbsTotalG;
+  @override
   final double? carbsAvailableG;
+  @override
   final double fatG;
+  @override
   final double fiberG;
 }
 

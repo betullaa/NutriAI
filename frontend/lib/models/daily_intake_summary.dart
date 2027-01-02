@@ -15,13 +15,13 @@ final class NutrientTotal {
 final class DailyIntakeSummary {
   factory DailyIntakeSummary.fromMeals(
     String consumedOnLocal,
-    Iterable<MealEntry> meals,
+    Iterable<MealRecord> meals,
   ) {
     if (!MealEntry.isValidConsumedOnLocal(consumedOnLocal)) {
       throw const FormatException('Geçersiz tüketim günü.');
     }
     final ids = <String>{};
-    final values = <NutritionValues>[];
+    final values = <NutrientValues>[];
     for (final meal in meals) {
       if (meal.consumedOnLocal != consumedOnLocal) continue;
       if (!ids.add(meal.entryId)) {
@@ -62,8 +62,8 @@ final class DailyIntakeSummary {
   final NutrientTotal fiber;
 
   static NutrientTotal _sum(
-    List<NutritionValues> values,
-    double? Function(NutritionValues) read,
+    List<NutrientValues> values,
+    double? Function(NutrientValues) read,
   ) {
     var total = 0.0;
     var knownCount = 0;
